@@ -6,13 +6,18 @@ from uuid import UUID, uuid4
 from donke_engine import OnlineGame
 
 from app.core.platform import Platform
-from app.modules.identity.repositories.players import profiles
 from app.modules.matches.helpers import bots
 from app.modules.matches.helpers.rules import deadline
 from app.modules.matches.repositories.matches import MatchConflict, MatchRepository
 from app.modules.matches.schemas.results import MatchReplay
 from app.modules.matches.schemas.state import GameSeat, MatchState
 from app.modules.matches.services import settlement
+from app.modules.progression.helpers.season_content import PACKS
+from app.modules.progression.services.play_setup import (
+    chosen_character,
+    has_online_setup,
+    online_players,
+)
 from app.modules.progression.services.seasons import (
     lock_season_schedule,
     match_admission,
@@ -32,27 +37,12 @@ async def start_match(
     game_id = uuid4()
     seats = [GameSeat(**seat.model_dump()) for seat in room.seats]
     humans = [seat.player_id for seat in seats if seat.player_id and not seat.bot]
-    async with platform.sessions() as db:
-        mmrs = {
-            player: profile.mmr
-            for player, profile in (await profiles(db, humans)).items()
-        }
-    rival = bots.assign(seats, mmrs, game_id)
     prep_ms = round(platform.settings.hand_prep_seconds * 1000)
     opening_events: list[dict] = [
         {"event": "hand_dealt"}
         if prep_ms
         else {"event": "game_started", "turn": game.turn}
     ]
-    if rival is not None:
-        opening_events.append(
-            {
-                "event": "rival_joined",
-                "seat": rival,
-                "persona": seats[rival].persona,
-                "player_id": str(seats[rival].rival_of),
-            }
-        )
     opening = game.snapshot()
     try:
         async with platform.sessions.begin() as db:
@@ -60,6 +50,48 @@ async def start_match(
             now = await repo.now_ms()
             admitted_at = datetime.fromtimestamp(now / 1000, UTC)
             admission, boundary = await match_admission(db, admitted_at)
+            guard = (
+                {"admit_before_ms": ceil(boundary.timestamp() * 1000)}
+                if boundary is not None
+                else {}
+            )
+            players = await online_players(db, humans)
+            if any(
+                not has_online_setup(players.get(player_id), admission.season_id)
+                for player_id in humans
+            ):
+                await repo.execute(
+                    "start",
+                    game_id,
+                    room_id=str(room.id),
+                    room_revision=room.revision,
+                    setup_missing=True,
+                    **guard,
+                )
+                return None
+            pack = PACKS.get(admission.pack_key) if admission.pack_key else None
+            names = {item.id: item.name for item in pack.cast} if pack else {}
+            for seat in seats:
+                if seat.player_id in players and not seat.bot:
+                    seat.character_id = chosen_character(
+                        players[seat.player_id], admission.season_id
+                    )
+                    if seat.character_id:
+                        seat.character_name = names.get(seat.character_id)
+            rival = bots.assign(
+                seats,
+                {player_id: player.mmr for player_id, player in players.items()},
+                game_id,
+            )
+            if rival is not None:
+                opening_events.append(
+                    {
+                        "event": "rival_joined",
+                        "seat": rival,
+                        "persona": seats[rival].persona,
+                        "player_id": str(seats[rival].rival_of),
+                    }
+                )
             state = MatchState(
                 id=game_id,
                 room_id=room.id,
@@ -77,11 +109,6 @@ async def start_match(
             )
             state.deadline_ms = state.prepare_until_ms or deadline(
                 platform.settings, state, now
-            )
-            guard = (
-                {"admit_before_ms": ceil(boundary.timestamp() * 1000)}
-                if boundary is not None
-                else {}
             )
             result = await repo.execute(
                 "start",

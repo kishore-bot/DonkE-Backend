@@ -64,8 +64,18 @@ def test_match_reconnects_and_settles_in_original_season_after_rollover(settings
                 async with platform.sessions.begin() as db:
                     db.add_all([old, upcoming])
                 try:
+                    setup = "/api/v1/auth/me/play-setup"
+                    payload = {"season_id": str(old.id), "character_id": "yuno"}
+                    for session in auth[:2]:
+                        assert (
+                            client.put(setup, headers=session, json=payload).status_code
+                            == 200
+                        )
                     first = await matches.start(old_room)
                     assert first is not None
+                    assert (await matches.repo.get(first)).seats[
+                        0
+                    ].character_id == "yuno"
                     path = f"/api/v1/games/{first}"
                     assert (
                         client.get(path + "/result", headers=auth[0]).json()["status"]
@@ -83,7 +93,28 @@ def test_match_reconnects_and_settles_in_original_season_after_rollover(settings
                     seconds_left = (boundary_ms - await matches.repo.now_ms()) / 1000
                     await asyncio.sleep(max(0, seconds_left) + 0.025)
 
-                    second = await matches.start(next_room)
+                    assert await matches.start(next_room) is None
+                    assert await matches.repo.room(next_room) is None
+                    for session in auth[2:]:
+                        assert (
+                            client.get(setup, headers=session).json()["character_id"]
+                            is None
+                        )
+                        assert (
+                            client.put(setup, headers=session, json=payload).status_code
+                            == 409
+                        )
+                        selected = client.put(
+                            setup,
+                            headers=session,
+                            json={
+                                "season_id": str(upcoming.id),
+                                "character_id": "gale",
+                            },
+                        )
+                        assert selected.status_code == 200, selected.text
+                    _, replacement_room = ready_room(client, auth[2:])
+                    second = await matches.start(replacement_room)
                     assert (
                         await matches.repo.get(second)
                     ).admission.season_id == upcoming.id

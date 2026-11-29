@@ -5,6 +5,7 @@ from app.core.platform import Platform
 from app.modules.identity.schemas.profile import Profile
 from app.modules.lobby.schemas.rooms import Room
 from app.modules.lobby.services.lobby import LobbyService
+from app.modules.progression.services.play_setup import require_online_setup
 from app.modules.social.helpers.errors import missing
 from app.modules.social.helpers.moderation import pair
 from app.modules.social.models.friendship import Friendship
@@ -70,4 +71,5 @@ class RoomInviteService:
         room_id, inviter = found
         async with self.platform.sessions() as db:
             await ensure_not_blocked(db, profile.id, inviter)
+            await require_online_setup(db, [profile.id])
         return await self.lobby.room("join_room", profile, room_id)

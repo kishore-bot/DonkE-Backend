@@ -312,6 +312,25 @@ async def smoke(base: str, data: DemoSessions, timeout: float) -> dict[str, Any]
                     "The seeded replay is missing or the demo token has expired",
                 )
                 await wait_for_idle(http, data.players)
+                setup_path = "/api/v1/auth/me/play-setup"
+                for player, character in zip(
+                    data.players, ("asta", "yuno"), strict=True
+                ):
+                    player_auth = headers(player)
+                    setup = (
+                        (await http.get(setup_path, headers=player_auth))
+                        .raise_for_status()
+                        .json()
+                    )
+                    values = {
+                        "season_id": setup["season_id"],
+                        "character_id": character,
+                    }
+                    if setup["display_name_required"]:
+                        values["display_name"] = setup["display_name"]
+                    (
+                        await http.put(setup_path, headers=player_auth, json=values)
+                    ).raise_for_status()
                 response = await http.post(
                     "/api/v1/rooms", headers=auth, json={"capacity": 2}
                 )

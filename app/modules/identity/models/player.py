@@ -13,6 +13,9 @@ class Player(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     google_sub: Mapped[str] = mapped_column(String(255), unique=True)
     display_name: Mapped[str] = mapped_column(String(40))
+    online_setup_required: Mapped[bool] = mapped_column(server_default="false")
+    online_character_id: Mapped[str | None] = mapped_column(String(40))
+    online_character_season_id: Mapped[UUID | None]
     language: Mapped[str] = mapped_column(String(2), server_default="ml")
     mmr: Mapped[int] = mapped_column(server_default="1200")
     voice: Mapped[str | None] = mapped_column(String(20))

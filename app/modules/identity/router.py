@@ -2,14 +2,16 @@ from fastapi import APIRouter, Request, Response
 
 from app.core.dependencies import PlatformDep
 from app.core.rate_limit import client_host, limit
-from app.modules.identity.dependencies import CurrentPlayer, Google
+from app.modules.identity.dependencies import CurrentPlayer, Google, PlayerWrites
 from app.modules.identity.schemas.auth import (
     GoogleSignIn,
     RefreshRequest,
     SessionTokens,
 )
 from app.modules.identity.schemas.profile import Profile, ProfileUpdate
+from app.modules.identity.schemas.play_setup import PlaySetup, SavePlaySetup
 from app.modules.identity.services.identity import IdentityService
+from app.modules.progression.services.play_setup import player_setup
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Identity"])
 
@@ -39,6 +41,23 @@ async def refresh(
 @router.get("/me")
 async def profile(principal: CurrentPlayer) -> Profile:
     return principal.profile
+
+
+@router.get("/me/play-setup")
+async def get_play_setup(
+    principal: CurrentPlayer, platform: PlatformDep, response: Response
+) -> PlaySetup:
+    response.headers["Cache-Control"] = "no-store"
+    async with platform.sessions.begin() as db:
+        return await player_setup(db, principal.profile.id)
+
+
+@router.put("/me/play-setup", dependencies=PlayerWrites)
+async def save_play_setup(
+    body: SavePlaySetup, principal: CurrentPlayer, platform: PlatformDep
+) -> PlaySetup:
+    async with platform.sessions.begin() as db:
+        return await player_setup(db, principal.profile.id, body)
 
 
 @router.patch("/me")

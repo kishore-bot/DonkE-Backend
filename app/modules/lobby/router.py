@@ -2,17 +2,23 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
+from app.core.dependencies import PlatformDep
 from app.modules.identity.dependencies import CurrentPlayer, PlayerWrites
 from app.modules.lobby.dependencies import Lobby
 from app.modules.lobby.schemas.queue import QueueRequest, QueueStatus
 from app.modules.lobby.schemas.rooms import ReadyRequest, Room, RoomCreate
+from app.modules.progression.services.play_setup import require_online_setup
 
 rooms = APIRouter(prefix="/api/v1/rooms", tags=["Rooms"])
 matchmaking = APIRouter(prefix="/api/v1/matchmaking", tags=["Matchmaking"])
 
 
 @rooms.post("", status_code=201, dependencies=PlayerWrites)
-async def create_room(body: RoomCreate, player: CurrentPlayer, lobby: Lobby) -> Room:
+async def create_room(
+    body: RoomCreate, player: CurrentPlayer, lobby: Lobby, platform: PlatformDep
+) -> Room:
+    async with platform.sessions.begin() as db:
+        await require_online_setup(db, [player.profile.id])
     return await lobby.create_room(player.profile, body.capacity)
 
 
@@ -22,14 +28,25 @@ async def get_room(room_id: UUID, player: CurrentPlayer, lobby: Lobby) -> Room:
 
 
 @rooms.post("/{room_id}/join", dependencies=PlayerWrites)
-async def join_room(room_id: UUID, player: CurrentPlayer, lobby: Lobby) -> Room:
+async def join_room(
+    room_id: UUID, player: CurrentPlayer, lobby: Lobby, platform: PlatformDep
+) -> Room:
+    async with platform.sessions.begin() as db:
+        await require_online_setup(db, [player.profile.id])
     return await lobby.room("join_room", player.profile, room_id)
 
 
 @rooms.put("/{room_id}/ready", dependencies=PlayerWrites)
 async def ready(
-    room_id: UUID, body: ReadyRequest, player: CurrentPlayer, lobby: Lobby
+    room_id: UUID,
+    body: ReadyRequest,
+    player: CurrentPlayer,
+    lobby: Lobby,
+    platform: PlatformDep,
 ) -> Room:
+    if body.ready:
+        async with platform.sessions.begin() as db:
+            await require_online_setup(db, [player.profile.id])
     return await lobby.room("ready", player.profile, room_id, ready=body.ready)
 
 
@@ -46,7 +63,11 @@ async def leave_room(room_id: UUID, player: CurrentPlayer, lobby: Lobby) -> None
 
 
 @matchmaking.post("/join", dependencies=PlayerWrites)
-async def queue(body: QueueRequest, player: CurrentPlayer, lobby: Lobby) -> QueueStatus:
+async def queue(
+    body: QueueRequest, player: CurrentPlayer, lobby: Lobby, platform: PlatformDep
+) -> QueueStatus:
+    async with platform.sessions.begin() as db:
+        await require_online_setup(db, [player.profile.id])
     return await lobby.join_queue(player.profile, body.mode)
 
 

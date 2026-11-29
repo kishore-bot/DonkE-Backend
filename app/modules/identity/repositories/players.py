@@ -13,7 +13,10 @@ from app.modules.identity.schemas.profile import Profile
 async def find_or_create_player(db: AsyncSession, subject: str) -> Player:
     player_id = uuid4()
     query = insert(Player).values(
-        id=player_id, google_sub=subject, display_name=f"Player {player_id.hex[:8]}"
+        id=player_id,
+        google_sub=subject,
+        display_name=f"Player {player_id.hex[:8]}",
+        online_setup_required=True,
     )
     await db.execute(query.on_conflict_do_nothing(index_elements=[Player.google_sub]))
     return (await db.scalars(select(Player).where(Player.google_sub == subject))).one()
