@@ -11,13 +11,15 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import delete, select, text
+from test_online import client as client  # noqa: PLC0414
+from test_online import profile, sign_in
 from test_online import settings as settings  # noqa: PLC0414
 
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.platform import Platform, open_platform
 from app.core.schema import check_storage_ready, has_required_schema
-from app.modules.identity.services.identity import IdentityService
+from app.modules.identity.schemas.profile import Profile
 from app.modules.lobby.repositories.lobby import LobbyRepository
 from app.modules.lobby.services.lobby import LobbyService
 from app.modules.matches.repositories.history import read_replay
@@ -229,18 +231,16 @@ def test_matchmaking_survives_store_disconnects(monkeypatch):
 
 
 @pytest.mark.integration
-def test_missing_game_releases_all_room_reservations(settings):
+def test_missing_game_releases_all_room_reservations(settings, client):
+    host, guest = [
+        Profile.model_validate(profile(client, sign_in(client))) for _ in range(2)
+    ]
+
     async def check():
         config = settings.model_copy(update={"room_start_seconds": 0})
         async with open_platform(config) as platform:
             lobby = LobbyService(LobbyRepository(platform.redis, config))
             matches = MatchService(platform)
-            identity = IdentityService(platform)
-            users = [await identity.sign_in(uuid4().hex) for _ in range(2)]
-            host, guest = [
-                (await identity.authenticate(user.access_token)).profile
-                for user in users
-            ]
             room = await lobby.create_room(host, 2)
             await lobby.room("join_room", guest, room.id)
             for player in host, guest:

@@ -57,12 +57,27 @@ def client(settings):
         yield client
 
 
-def sign_in(client, subject=None):
+def sign_in(client, subject=None, *, complete=True):
     response = client.post(
         "/api/v1/auth/google", json={"id_token": subject or uuid4().hex}
     )
     assert response.status_code == 200, response.text
-    return response.json()
+    tokens = response.json()
+    if complete:
+        path = "/api/v1/auth/me/play-setup"
+        setup = client.get(path, headers=headers(tokens)).json()
+        if setup["display_name_required"]:
+            saved = client.put(
+                path,
+                headers=headers(tokens),
+                json={
+                    "display_name": setup["display_name"],
+                    "character_id": "asta",
+                    "season_id": setup["season_id"],
+                },
+            )
+            assert saved.status_code == 200, saved.text
+    return tokens
 
 
 def headers(tokens):
@@ -73,6 +88,35 @@ def profile(client, tokens):
     response = client.get("/api/v1/auth/me", headers=headers(tokens))
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def test_new_account_requires_username_and_character_before_playing(client):
+    tokens = sign_in(client, complete=False)
+    auth = headers(tokens)
+    path = "/api/v1/auth/me/play-setup"
+    setup = client.get(path, headers=auth).json()
+    assert setup["display_name_required"] is True
+    assert setup["character_id"] is None
+    for endpoint in ("/api/v1/rooms", "/api/v1/matchmaking/join"):
+        rejected = client.post(endpoint, headers=auth, json={})
+        assert rejected.status_code == 409
+        assert rejected.json()["error"]["code"] == "online_setup_required"
+
+    payload = {"season_id": setup["season_id"], "character_id": "mimosa"}
+    assert client.put(path, headers=auth, json=payload).status_code == 422
+    assert (
+        client.put(
+            path,
+            headers=auth,
+            json={**payload, "display_name": "Mira", "character_id": "missing"},
+        ).status_code
+        == 422
+    )
+    saved = client.put(path, headers=auth, json={**payload, "display_name": "  Mira  "})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["character_id"] == "mimosa"
+    assert profile(client, tokens)["display_name"] == "Mira"
+    assert client.post("/api/v1/rooms", headers=auth, json={}).status_code == 201
 
 
 def test_identity_rotation_replay_and_independent_families(client):
@@ -261,14 +305,16 @@ def test_expired_acceptance_requeues_ready_solo_without_splitting_party(
     asyncio.run(scenario())
 
 
-def test_ready_lock_and_preparation_do_not_consume_the_first_turn(settings):
+def test_ready_lock_and_preparation_do_not_consume_the_first_turn(settings, client):
     config = settings.model_copy(update={"hand_prep_seconds": 20, "turn_seconds": 45})
+    first, second = [
+        Profile.model_validate(profile(client, sign_in(client))) for _ in range(2)
+    ]
 
     async def scenario():
         async with open_platform(config) as platform:
             lobby = LobbyService(LobbyRepository(platform.redis, config))
             matches = MatchService(platform)
-            first, second = sample(), sample()
             room = await lobby.create_room(first, 2)
             await lobby.room("join_room", second, room.id)
             await lobby.room("ready", first, room.id, ready=True)

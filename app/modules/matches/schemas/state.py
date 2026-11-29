@@ -9,6 +9,8 @@ from app.modules.lobby.schemas.rooms import Seat
 
 
 class GameSeat(Seat):
+    character_id: str | None = None
+    character_name: str | None = None
     consecutive_timeouts: int = 0
     timeouts: int = 0
     forfeited: bool = False

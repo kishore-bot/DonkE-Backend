@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.core.errors import AppError
 from app.core.platform import Platform
 from app.modules.identity.repositories.players import profiles
+from app.modules.progression.services.play_setup import require_online_setup
 from app.modules.lobby.schemas.queue import QueueStatus
 from app.modules.lobby.services.lobby import LobbyService
 from app.modules.social.helpers.errors import conflict, missing
@@ -155,4 +156,5 @@ class PartyService:
                 roster[player_id],
                 *(roster[member] for member in member_ids if member != player_id),
             ]
+            await require_online_setup(db, member_ids)
             return await self.lobby.join_party(party.id, lineup)

@@ -96,6 +96,14 @@ if operation == 'start' then
         return fail('room_changed')
     end
     if input.admit_before_ms and now >= input.admit_before_ms then return fail('season_boundary') end
+    if input.setup_missing then
+        for _, seat in ipairs(room.seats) do
+            if seat.player_id then release_room_member(seat.player_id, room.id) end
+        end
+        redis.call('DEL', room_key)
+        redis.call('ZREM', ready, room.id)
+        return ok()
+    end
     if redis.call('EXISTS', state_key) == 1 then return fail('game_collision') end
     for _, seat in ipairs(room.seats) do
         if seat.player_id then

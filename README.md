@@ -71,6 +71,8 @@ curl --fail http://127.0.0.1:8000/ready
 
 The launcher builds the image, waits for PostgreSQL and Redis, runs the Alembic baseline, starts a local test season when the schedule has room, prepares the season media bucket, then starts the API and background workers. PostgreSQL and Redis stay on the internal network. The media store ([RustFS](https://github.com/rustfs/rustfs), S3-compatible) listens on `127.0.0.1:9000` so the browser can load signed media URLs. Compose points the backend at it by default. To use a hosted bucket instead, set the `DONKE_SEASON_MEDIA_*` values and AWS credentials. Use `bash scripts/podman-dev.sh down` to stop the stack and retain its data volumes.
 
+In **Play Online**, a new Google account chooses a username and character before matchmaking or private room entry. Existing players keep their name and select a character for the active season. Apply `alembic upgrade head` before deploying the API and matchmaking worker together. Matches already in progress keep their starting season and character assignments.
+
 On an empty schedule, the local fixture starts **Grimoire Awakening** on day 15. The later chapters are open by date and still require their previous chapter clear. Restarts reuse the active season and its saved progress. The fixture uses a free window in the existing schedule and selects **Skybound Voyage** when the neighboring title requires it. To check or seed a season on a running stack after building the image, run `bash scripts/podman-dev.sh season`. Open **Story mode → Season chapters** in the frontend. Normal API startup and deployed season scheduling remain separate from the local launcher.
 
 [Podman Compose documentation](https://docs.podman.io/en/latest/markdown/podman-compose.1.html)
