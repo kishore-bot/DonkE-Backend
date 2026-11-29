@@ -45,8 +45,12 @@ case "${1:-up}" in
         compose up -d postgres redis objects
         wait_for_stores
         compose run --rm -T db-init </dev/null
+        compose run --rm -T db-init python -m scripts.seed_test_season </dev/null
         compose run --rm -T objects-init </dev/null
         compose up -d app matchmaking jobs scheduler voice
+        ;;
+    season)
+        compose run --rm -T db-init python -m scripts.seed_test_season </dev/null
         ;;
     smoke)
         sessions_dir="$(mktemp -d)"
@@ -68,7 +72,7 @@ case "${1:-up}" in
         compose "$@"
         ;;
     *)
-        printf '%s\n' "Usage: scripts/podman-dev.sh [up|smoke|down|ps|logs|exec|config]" >&2
+        printf '%s\n' "Usage: scripts/podman-dev.sh [up|season|smoke|down|ps|logs|exec|config]" >&2
         exit 2
         ;;
 esac
