@@ -5,6 +5,16 @@ import { ask, badge, h, reasonField, table, toast, when } from "./dom.js";
 
 const MOD = ["moderator", "admin"];
 const ADMIN = ["admin"];
+// Published pack keys. A test keeps this list in step with the backend catalog.
+const SEASON_PACKS = [
+  ["grimoire-awakening-v2", "Grimoire Awakening v2"],
+  ["skybound-voyage-v2", "Skybound Voyage v2"],
+  ["grimoire-awakening-v1", "Grimoire Awakening v1"],
+  ["skybound-voyage-v1", "Skybound Voyage v1"],
+];
+
+// A datetime-local value has no zone; the season form asks for UTC.
+const fromUtcInput = (value) => new Date(`${value}Z`).toISOString();
 
 function header(title, ...actions) {
   return h("div", { class: "topline" }, h("h1", {}, title), h("div", { class: "row" }, actions));
@@ -176,17 +186,24 @@ async function seasons({ admin, refresh }) {
   const rows = await api.get("/admin/seasons");
   const isAdmin = admin.role === "admin";
   const create = () => act("Create a season", [
-    { name: "theme", label: "Theme (e.g. Onam Ulsavam)", minlength: 3, maxlength: 60 },
-    { name: "starts_at", label: "Starts", type: "datetime-local", parse: (value) => new Date(value).toISOString() },
-    { name: "ends_at", label: "Ends", type: "datetime-local", parse: (value) => new Date(value).toISOString() },
+    { name: "pack_key", label: "Season pack (story mode needs one)", options: [["", "No pack"], ...SEASON_PACKS], value: "", parse: (value) => value || null },
+    { name: "theme", label: "Theme (a pack uses its own title)", minlength: 3, maxlength: 60 },
+    { name: "starts_at", label: "Starts, UTC (a pack starts at 00:00)", type: "datetime-local", parse: fromUtcInput },
+    { name: "ends_at", label: "Ends, UTC (a pack ends 21 days later)", type: "datetime-local", parse: fromUtcInput },
   ], (v) => api.post("/admin/seasons", v), refresh, "Season created");
+  const status = (row) => {
+    if (row.closed_at) return badge("closed");
+    if (new Date(row.ends_at) < new Date()) return badge("ready to close", "warn");
+    return new Date(row.starts_at) > new Date() ? badge("scheduled") : badge("live", "ok");
+  };
   return h("div", {},
     header("Seasons", isAdmin ? h("button", { class: "primary", onclick: create }, "New season") : null),
     h("div", { class: "card" }, table([
       { label: "Theme", render: (row) => row.theme },
+      { label: "Pack", render: (row) => row.pack_key ?? "—" },
       { label: "Starts", render: (row) => when(row.starts_at) },
       { label: "Ends", render: (row) => when(row.ends_at) },
-      { label: "Status", render: (row) => (row.closed_at ? badge("closed") : new Date(row.ends_at) < new Date() ? badge("ready to close", "warn") : badge("live", "ok")) },
+      { label: "Status", render: status },
       { label: "", render: (row) => (isAdmin && !row.closed_at && new Date(row.ends_at) < new Date()
         ? h("button", { onclick: () => act(`Close ${row.theme}`, [], (v) => api.post(`/admin/seasons/${row.id}/close`, v), refresh, "Season closed") }, "Close & pay rewards")
         : null) },

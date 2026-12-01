@@ -89,6 +89,8 @@ local function status(member)
     return {
         status = member.kind == 'queued' and 'queued' or 'matching',
         mode = member.mode, enqueued_at_ms = member.enqueued_ms,
+        -- Lets a client time the search without trusting its own clock.
+        server_now_ms = now_ms(),
     }
 end
 
@@ -211,15 +213,21 @@ if op == 'recover' then
 end
 
 if op == 'peek' then
-    -- Read-only view of the queue head for table selection in the worker.
+    -- The queue head for table selection in the worker. Takes nobody, but drops
+    -- entries whose membership expired so they cannot fill the window. One call
+    -- reads at most 256, and later polls clear any longer backlog.
     local queue = key('queue', input.queue)
     local entries = {}
-    for _, player in ipairs(redis.call('ZRANGE', queue, 0, 31)) do
+    for _, player in ipairs(redis.call('ZRANGE', queue, 0, 255)) do
         local member = membership(player)
-        if matching_id(member, 'queued', input.queue) then
+        if not matching_id(member, 'queued', input.queue) then
+            redis.call('ZREM', queue, player)
+        elseif #entries < 32 then
             table.insert(entries, {
                 player_id = player, since = member.enqueued_ms, party = member.party,
             })
+        else
+            break
         end
     end
     return cjson.encode({entries = entries, now = now_ms()})

@@ -257,6 +257,12 @@ def test_room_invites_links_and_in_match_emotes(settings):
         ("Kunnamkulam", False),
         ("Scunthorpe", False),
         ("randu kali", False),
+        ("I am recovering from dengue", False),
+        ("My neighbour is Sunni", False),
+        ("dengu", True),
+        ("சுன்னி", True),
+        ("यह गांड।", True),
+        ("idiot@", True),
     ],
 )
 def test_word_list_covers_every_language_without_common_false_positives(text, blocked):

@@ -2,7 +2,6 @@
 
 from datetime import UTC, datetime
 from hashlib import sha256
-from secrets import compare_digest
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -15,6 +14,7 @@ from app.core.errors import AppError
 from app.core.storage import ObjectStore, require_storage
 from app.modules.admin.dependencies import Admin, Cookie, CsrfToken, RequestId
 from app.modules.admin.services.audit import admin_write
+from app.modules.story.controllers.upload_guard import GuardedUploadRoute
 from app.modules.story.helpers.media import (
     MAX_AUDIO,
     MAX_MODEL,
@@ -32,6 +32,7 @@ from app.modules.story.services.media_storage import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Season media"])
+uploads = APIRouter(route_class=GuardedUploadRoute)
 
 
 @router.get("/admin/season-media")
@@ -48,7 +49,7 @@ async def admin_media(
         return [MediaView.model_validate(row) for row in rows]
 
 
-@router.post("/admin/season-media", status_code=201)
+@uploads.post("/admin/season-media", status_code=201)
 async def upload_media(
     file: UploadFile,
     pack_key: Annotated[str, Form(max_length=80)],
@@ -56,21 +57,15 @@ async def upload_media(
     slot: Annotated[str, Form(max_length=24)],
     reason: Annotated[str, Form(min_length=3, max_length=120)],
     platform: PlatformDep,
-    admin: Admin,
     cookie: Cookie,
     csrf: CsrfToken = None,
     request_id: RequestId = None,
 ) -> MediaView:
+    # GuardedUploadRoute has checked access before reading the body;
+    # admin_write repeats the check atomically when it records the asset.
     if not character_exists(pack_key, character_id):
         raise AppError(404, "season_character_not_found", "Character unavailable")
     cap = MAX_MODEL if slot == "model" else MAX_AUDIO
-    # Check access before the slow upload without locking the admin session;
-    # admin_write repeats the check atomically when it records the asset.
-    identity = await admin.current(cookie)
-    if identity.admin.role != "admin":
-        raise AppError(403, "admin_required", "Admin role required")
-    if csrf is None or not compare_digest(csrf.encode(), identity.csrf_token.encode()):
-        raise AppError(403, "csrf_required", "Send a valid CSRF token")
     data = await file.read(cap + 1)
     if len(data) > cap:
         raise AppError(
@@ -102,6 +97,9 @@ async def upload_media(
         # No row references the object, so remove it rather than leave an orphan.
         await remove_object(storage, key)
         raise
+
+
+router.include_router(uploads)
 
 
 @router.post("/admin/season-media/{asset_id}/review")

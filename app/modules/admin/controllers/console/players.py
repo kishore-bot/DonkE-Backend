@@ -176,7 +176,9 @@ async def grant_coins(
 ) -> dict[str, int]:
     if body.amount == 0:
         raise AppError(422, "invalid_amount", "Grant a non-zero amount")
-    reference = f"admin:{request_id or uuid4()}"
+    # One id ties the ledger entry to its audit row, with or without the header.
+    request_id = request_id or uuid4()
+    reference = f"admin:{request_id}"
     async with admin_write(
         platform, cookie, csrf, request_id, "grant_coins", body.reason
     ) as db:

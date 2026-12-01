@@ -72,7 +72,7 @@ async def start_match(
             pack = PACKS.get(admission.pack_key) if admission.pack_key else None
             names = {item.id: item.name for item in pack.cast} if pack else {}
             for seat in seats:
-                if seat.player_id in players and not seat.bot:
+                if seat.player_id and seat.player_id in players and not seat.bot:
                     seat.character_id = chosen_character(
                         players[seat.player_id], admission.season_id
                     )

@@ -36,7 +36,7 @@ The app shell composes screens. Feature folders own HTTP adapters and state tran
 
 The home stage and card scene load lazily. WebGL mounts when the scene is visible and motion is enabled. Reduced motion leaves the HTML interface usable, and the scene boundary recovers from model-load failures. Story scenes use an approved character rig when available, with a bundled rig as fallback. The bundled rigs support Idle, Strike, Victory, and Transform. The transformation can hold its final pose for replay.
 
-The seasonal audio policy prefers an approved English recording, then Japanese, then captions. The browser may require a tap before audio begins. The separate sample and practice narration can use a matching installed device voice. The visual theme stays in local storage. Account capabilities and active sessions stay in memory. [Frontend model notes](https://github.com/kishore-bot/DonkE-Frontend/blob/dev-deploy/public/models/README.md) · [Season media workflow](ADMIN.md#publish-a-character-rig-and-voice)
+The seasonal audio policy prefers an approved English recording, then Japanese, then captions. The browser may require a tap before audio begins. The separate sample and practice narration can use a matching installed device voice. The visual theme and the signed-in player session are saved in local storage, so a reload keeps the player signed in. Practice and story match capabilities stay in memory. [Frontend model notes](https://github.com/kishore-bot/DonkE-Frontend/blob/dev-deploy/public/models/README.md) · [Season media workflow](ADMIN.md#publish-a-character-rig-and-voice)
 
 ## Build and deploy
 

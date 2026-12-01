@@ -25,6 +25,7 @@ from app.modules.lobby.services.lobby import LobbyService
 from app.modules.matches.repositories.history import read_replay
 from app.modules.matches.services.match import MatchService
 from app.modules.progression.models.season import Season
+from app.modules.progression.services.seasons import lock_season_schedule
 from app.modules.progression.services.store import StoreService
 from app.workers import matchmaking
 from scripts.demo_smoke import SmokeFailure, cleanup_room, websocket_base
@@ -324,3 +325,17 @@ def test_podman_launcher_pins_provider_and_waits_for_schema_initialization(
         line.endswith("up -d app matchmaking jobs scheduler voice")
         for line in commands[schema_init:]
     ) == (init_code == 0)
+
+
+@pytest.mark.integration
+def test_demo_seed_waits_for_the_season_schedule_lock(demo_settings):
+    async def check():
+        async with open_platform(demo_settings) as platform:
+            async with platform.sessions.begin() as holder:
+                await lock_season_schedule(holder)
+                seeding = asyncio.create_task(seed(platform))
+                done, _ = await asyncio.wait({seeding}, timeout=2)
+                assert not done, "seeding ran beside a season change"
+            assert await asyncio.wait_for(seeding, timeout=60)
+
+    asyncio.run(check())

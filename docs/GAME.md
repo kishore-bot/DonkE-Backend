@@ -32,7 +32,7 @@ Practice uses `POST /api/v1/practice` and returns a match-scoped capability with
 
 An online room supplies the game ID once it starts. A browser exchanges its account token for a one-use 30-second socket ticket and offers `donke.v1` and `ticket.<value>`. The client tracks the move version and public event sequence separately. On reconnect it requests missed events using `after_sequence` and uses the private `state_sync` as the authoritative seat view. A new connection takes over from the player’s earlier socket.
 
-Human turns default to 40 seconds. A timeout plays a legal card automatically. Three consecutive or five total timeouts give the seat to a bot. Leaving an active match also gives control to a bot. The engine caps a match at 1,000 plays and the online worker defaults to a 45-minute match cap. [Command and retry design](BACKEND_ARCHITECTURE.md#low-level-design) · [Multiplayer recovery](MULTIPLAYER.md) · [WebSocket specification](api/asyncapi.json)
+Human turns default to 45 seconds. A timeout plays a legal card automatically. Three consecutive or five total timeouts give the seat to a bot. Leaving an active match also gives control to a bot. The engine caps a match at 1,000 plays and the online worker defaults to a 45-minute match cap. [Command and retry design](BACKEND_ARCHITECTURE.md#low-level-design) · [Multiplayer recovery](MULTIPLAYER.md) · [WebSocket specification](api/asyncapi.json)
 
 ## A 21-day season
 

@@ -263,3 +263,39 @@ def test_taskiq_jobs_are_registered_with_retries_and_schedules():
     assert prune is not None and prune.labels["schedule"][0]["cron"] == "17 * * * *"
     sweep = jobs.broker.find_task("donke.sweep_media")
     assert sweep is not None and sweep.labels["schedule"][0]["cron"] == "43 * * * *"
+
+
+@pytest.mark.integration
+def test_fair_play_ignores_analyses_of_matches_that_were_not_ranked(settings):
+    with TestClient(
+        create_app(settings, TestGoogle()), base_url="https://testserver"
+    ) as client:
+        player = UUID(profile(client, sign_in(client))["id"])
+
+    ranked = played_replay(11, [player, None, None])
+    ranked.mode = "ranked"
+    casual = played_replay(12, [player, None, None])
+
+    def analysis(match, count, top, think_ms):
+        sample = {"think_ms": think_ms, "legal": 4, "top": top}
+        return MatchAnalysis(
+            game_id=match,
+            player_id=player,
+            decisions=count,
+            accuracy=float(top),
+            payload={"samples": [sample] * count},
+        )
+
+    async def scenario():
+        async with open_platform(settings) as platform:
+            assert await persist(platform, ranked)
+            assert await persist(platform, casual)
+            async with platform.sessions.begin() as db:
+                # Counted together, the slow casual play would hide the signal.
+                db.add(analysis(ranked.id, 160, True, 500))
+                db.add(analysis(casual.id, 400, False, 9_000))
+            async with platform.sessions.begin() as db:
+                return await review(db, player, datetime.now(UTC))
+
+    case = asyncio.run(scenario())
+    assert case is not None and case.score == 65
