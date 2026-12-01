@@ -376,9 +376,7 @@ def test_friend_chat_is_private_to_two_accepted_friends(client, settings):
     assert post(asha, b).json()["error"]["code"] == "friend_required"
     client.post(f"/api/v1/friends/{b}", headers=headers(asha))
     assert post(asha, b).status_code == 403  # only requested so far
-    assert (
-        client.put(f"/api/v1/friends/{a}", headers=headers(bimal)).status_code == 204
-    )
+    assert client.put(f"/api/v1/friends/{a}", headers=headers(bimal)).status_code == 204
 
     sent = post(asha, b, "ready for a duel, idiot?")
     assert sent.status_code == 201, sent.text
