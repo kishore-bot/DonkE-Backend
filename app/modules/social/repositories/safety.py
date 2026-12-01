@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.modules.progression.models.cosmetic import Cosmetic
-from app.modules.social.helpers.moderation import EMOTES
+from app.modules.social.helpers.moderation import EMOTES, pair
+from app.modules.social.models.friendship import Friendship
 from app.modules.social.models.player_block import PlayerBlock
 from app.modules.social.models.player_mute import PlayerMute
 
@@ -29,6 +30,14 @@ async def blocked_with(db: AsyncSession, player: UUID) -> set[UUID]:
 async def ensure_not_blocked(db: AsyncSession, player: UUID, other: UUID) -> None:
     if other in await blocked_with(db, player):
         raise AppError(403, "player_blocked", "You cannot interact with this player")
+
+
+async def ensure_friends(db: AsyncSession, player: UUID, other: UUID) -> None:
+    """Both accepted the friendship and neither has blocked the other."""
+    edge = await db.get(Friendship, pair(player, other))
+    if edge is None or not edge.accepted:
+        raise AppError(403, "friend_required", "Chat with an accepted friend")
+    await ensure_not_blocked(db, player, other)
 
 
 async def ensure_can_chat(db: AsyncSession, player: UUID) -> None:

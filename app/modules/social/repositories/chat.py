@@ -12,6 +12,10 @@ CHAT_KEEP = 100
 CHAT_SECONDS = 86_400
 
 
+# A private conversation between friends is kept for longer than lobby chat.
+FRIEND_CHAT_SECONDS = 30 * CHAT_SECONDS
+
+
 async def post_chat(
     platform: Platform, channel: str, player: UUID, name: str, body: str
 ) -> ChatMessage:
@@ -26,7 +30,10 @@ async def post_chat(
     entry = await platform.redis.xadd(
         stream, fields, maxlen=CHAT_KEEP, approximate=True
     )
-    await platform.redis.expire(stream, CHAT_SECONDS)
+    private = channel.startswith("friends:")
+    await platform.redis.expire(
+        stream, FRIEND_CHAT_SECONDS if private else CHAT_SECONDS
+    )
     return ChatMessage(id=text(entry), player_id=player, name=name, text=body, at=at)
 
 
