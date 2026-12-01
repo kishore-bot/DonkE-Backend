@@ -113,6 +113,11 @@ Run `uv run python -m app.modules.ai.mcp_server` for stdio, or add `--http` for 
 | `POST` | `/api/v1/reports` | Report |
 | `POST` | `/api/v1/rooms/{room_id}/invites/{friend_id}` | Invite To Room |
 | `POST` | `/api/v1/rooms/{room_id}/link` | Invite Link |
+| `GET` | `/api/v1/voice-chat/{channel}` | View Voice Channel |
+| `POST` | `/api/v1/voice-chat/{channel}` | Join Voice Channel |
+| `DELETE` | `/api/v1/voice-chat/{channel}` | Leave Voice Channel |
+| `POST` | `/api/v1/voice-chat/{channel}/poll` | Poll Voice Channel |
+| `POST` | `/api/v1/voice-chat/{channel}/signals` | Send Voice Signal |
 
 ## Progression
 
