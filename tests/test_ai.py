@@ -8,13 +8,14 @@ from fastapi.testclient import TestClient
 from test_online import TestGoogle, headers, profile, sign_in
 from test_online import settings as settings  # noqa: PLC0414
 
+from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.platform import open_platform
 from app.main import create_app
 from app.modules.admin.services.admin import AdminService
 from app.modules.ai.controllers.audio import voice as request_voice
 from app.modules.ai.dto.provider import Selected
-from app.modules.ai.helpers.knowledge import NO_MATCH, sources
+from app.modules.ai.helpers.knowledge import NO_MATCH, RULES, sources
 from app.modules.ai.schemas.voice import VoiceStatus
 from app.modules.ai.services import commentary
 from app.modules.ai.services.gateway import Gateway
@@ -372,3 +373,10 @@ def test_the_registry_swaps_ai_providers_without_touching_features():
     )
     with pytest.raises(ValueError, match="Unknown AI provider"):
         build_provider(Settings(_env_file=None, ai_provider="missing"))
+
+
+def test_timeout_rule_states_the_default_turn_length():
+    seconds = f"{Settings(_env_file=None).turn_seconds:g}"
+    rule = next(rule for rule in RULES if rule.source == "timeout")
+    for language in ("en", "ml", "ta", "hi", "kn", "te"):
+        assert seconds in rule.answer(language), language

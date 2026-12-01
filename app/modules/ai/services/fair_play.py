@@ -25,6 +25,7 @@ from app.modules.ai.repositories.fair_play_queue import (
 from app.modules.ai.schemas.coaching import Sample
 from app.modules.ai.schemas.fair_play import CaseView, Resolve
 from app.modules.ai.services.coaching import stored_analysis
+from app.modules.matches.models.match_record import MatchRecord
 from app.modules.matches.repositories.history import load_replay
 
 logger = logging.getLogger(__name__)
@@ -34,11 +35,15 @@ WINDOW_DAYS = 30
 
 
 async def review(db: AsyncSession, player: UUID, now: datetime) -> CaseView | None:
-    """Score the player's recent analysed decisions; open or refresh a case."""
+    """Score the player's recent analysed ranked decisions; open or refresh a
+    case. Coaching also stores analyses of other matches, which don't count."""
     rows = await db.scalars(
-        select(MatchAnalysis.payload).where(
+        select(MatchAnalysis.payload)
+        .join(MatchRecord, MatchRecord.id == MatchAnalysis.game_id)
+        .where(
             MatchAnalysis.player_id == player,
             MatchAnalysis.created_at >= now - timedelta(days=WINDOW_DAYS),
+            MatchRecord.replay["mode"].as_string() == "ranked",
         )
     )
     decisions = [

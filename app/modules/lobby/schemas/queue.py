@@ -17,3 +17,5 @@ class QueueStatus(BaseModel):
     mode: Mode | None = None
     room_id: UUID | None = None
     enqueued_at_ms: int | None = None
+    # Sent with a search in progress, on the same clock as `enqueued_at_ms`.
+    server_now_ms: int | None = None

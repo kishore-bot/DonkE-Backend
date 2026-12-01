@@ -19,9 +19,11 @@ pub struct Candidate {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TableConfig {
-    /// Humans needed before a table forms. The worker lowers this once bots
-    /// may fill the remaining seats.
+    /// Humans needed before a table forms.
     pub min_humans: usize,
+    /// Once a table's longest waiter has waited this long, bots may fill the
+    /// seats humans have not taken. `None` always requires `min_humans`.
+    pub bot_fill_after_seconds: Option<f64>,
     pub max_seats: usize,
     /// Skill gap allowed at zero wait, widened per second of the longest wait.
     pub base_window: f64,
@@ -36,6 +38,7 @@ impl Default for TableConfig {
     fn default() -> Self {
         Self {
             min_humans: 4,
+            bot_fill_after_seconds: None,
             max_seats: 5,
             base_window: 6.0,
             window_per_second: 0.5,
@@ -81,17 +84,25 @@ fn units(candidates: &[Candidate]) -> Vec<Unit<'_>> {
     units
 }
 
-/// Pick a table around the longest-waiting unit, or `None` if no valid table
-/// exists yet. A party is never seated alone.
+/// Pick a table around the longest-waiting unit that can form one, or `None`
+/// if no valid table exists yet. A unit without a table never holds back the
+/// units behind it. A party is seated without other humans only when it fills
+/// the table or bots may fill the empty seats.
 pub fn select_table(candidates: &[Candidate], config: &TableConfig) -> Option<Vec<String>> {
     let units = units(candidates);
-    let primary = (0..units.len()).max_by(|left, right| {
-        units[*left]
-            .wait
-            .total_cmp(&units[*right].wait)
-            .then(right.cmp(left))
-    })?;
+    let mut anchors: Vec<usize> = (0..units.len()).collect();
+    // The sort is stable, so equal waits keep queue order.
+    anchors.sort_by(|left, right| units[*right].wait.total_cmp(&units[*left].wait));
+    anchors
+        .into_iter()
+        .find_map(|anchor| table_around(&units, anchor, config))
+}
+
+fn table_around(units: &[Unit<'_>], primary: usize, config: &TableConfig) -> Option<Vec<String>> {
     let anchor = &units[primary];
+    if anchor.members.len() > config.max_seats {
+        return None;
+    }
     let window = if anchor.wait >= config.open_after_seconds {
         f64::INFINITY
     } else {
@@ -118,7 +129,7 @@ pub fn select_table(candidates: &[Candidate], config: &TableConfig) -> Option<Ve
         .filter(|&index| (units[index].skill - anchor.skill).abs() <= window)
         .collect();
     let mut search = Search {
-        units: &units,
+        units,
         pool: &pool,
         anchor: anchor.skill,
         max_seats: config.max_seats,
@@ -130,9 +141,13 @@ pub fn select_table(candidates: &[Candidate], config: &TableConfig) -> Option<Ve
     search.explore(0, &mut Vec::new(), &mut seated, 0.0);
     let (chosen, count, _) = search.best;
 
-    let enough = count >= config.min_humans.max(1);
-    let lone_party = chosen.is_empty() && anchor.members.len() > 1;
-    (enough && !lone_party).then(|| {
+    let bots_may_fill = config
+        .bot_fill_after_seconds
+        .is_some_and(|after| anchor.wait >= after);
+    // Without bots, a party that leaves seats empty waits for company.
+    let waits_for_company =
+        chosen.is_empty() && anchor.members.len() > 1 && anchor.members.len() < config.max_seats;
+    (bots_may_fill || (count >= config.min_humans && !waits_for_company)).then(|| {
         anchor
             .members
             .iter()
@@ -142,7 +157,7 @@ pub fn select_table(candidates: &[Candidate], config: &TableConfig) -> Option<Ve
     })
 }
 
-/// Table search nodes allowed per call; the queue head is small, so this is
+/// Table search nodes allowed per anchor; the queue head is small, so this is
 /// a safety cap, not a tuning knob.
 const SEARCH_BUDGET: usize = 20_000;
 
@@ -254,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn parties_stay_together_and_never_sit_alone() {
+    fn parties_stay_together_and_wait_for_company_without_bots() {
         let mut queue = vec![
             player("p1", 20.0, 25.0),
             player("p2", 5.0, 25.0),
@@ -288,6 +303,67 @@ mod tests {
         };
         let table = select_table(&queue, &config).unwrap();
         assert_eq!(table, ["a", "c", "d", "e"]);
+    }
+
+    fn member(id: &str, wait: f64, party: &str) -> Candidate {
+        Candidate {
+            party: Some(party.to_owned()),
+            ..player(id, wait, 25.0)
+        }
+    }
+
+    #[test]
+    fn a_party_that_fills_the_table_is_seated_alone() {
+        let queue = ["a", "b", "c", "d"].map(|id| member(id, 0.0, "x"));
+        let config = TableConfig {
+            max_seats: 4,
+            ..TableConfig::default()
+        };
+        assert_eq!(select_table(&queue, &config).unwrap(), ["a", "b", "c", "d"]);
+        // Too large for the table: never seated.
+        let smaller = TableConfig {
+            min_humans: 1,
+            max_seats: 3,
+            ..TableConfig::default()
+        };
+        assert_eq!(select_table(&queue, &smaller), None);
+    }
+
+    #[test]
+    fn a_unit_without_a_table_does_not_block_those_behind_it() {
+        let queue = [
+            member("a", 20.0, "three"),
+            member("b", 20.0, "three"),
+            member("c", 20.0, "three"),
+            member("d", 5.0, "first"),
+            member("e", 5.0, "first"),
+            member("f", 4.0, "second"),
+            member("g", 4.0, "second"),
+        ];
+        let config = TableConfig {
+            max_seats: 4,
+            ..TableConfig::default()
+        };
+        assert_eq!(select_table(&queue, &config).unwrap(), ["d", "e", "f", "g"]);
+    }
+
+    #[test]
+    fn a_lone_party_takes_bots_once_it_has_waited() {
+        let config = TableConfig {
+            max_seats: 4,
+            bot_fill_after_seconds: Some(10.0),
+            ..TableConfig::default()
+        };
+        // The newcomer is outside the pair's skill window.
+        let mut queue = [
+            member("a", 9.0, "pair"),
+            member("b", 9.0, "pair"),
+            player("new", 1.0, 80.0),
+        ];
+        assert_eq!(select_table(&queue, &config), None);
+        queue[0].wait_seconds = 10.0;
+        queue[1].wait_seconds = 10.0;
+        assert_eq!(select_table(&queue, &config).unwrap(), ["a", "b"]);
     }
 
     #[test]

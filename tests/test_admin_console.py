@@ -1,9 +1,12 @@
 import asyncio
+import re
 from datetime import UTC, datetime
-from uuid import uuid4
+from pathlib import Path
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from test_online import client as client  # noqa: PLC0414
 from test_online import headers, profile, sign_in
 from test_online import settings as settings  # noqa: PLC0414
@@ -12,7 +15,10 @@ from app.core.errors import AppError
 from app.core.platform import open_platform
 from app.main import create_app
 from app.modules.admin.helpers import flag_specs, totp
+from app.modules.admin.models.admin_audit import AdminAudit
 from app.modules.admin.services.admin import AdminService
+from app.modules.progression.helpers.season_content import PACKS
+from app.modules.progression.models.coin_ledger import CoinLedger
 
 PASSWORD = "synthetic-console-admin"
 
@@ -316,3 +322,36 @@ def test_deactivating_an_admin_ends_sessions_for_good(client, settings):
     assert asyncio.run(moderator("check", cookie)) is False
     fresh = asyncio.run(moderator("sign_in"))
     assert asyncio.run(moderator("check", fresh)) is True
+
+
+@pytest.mark.integration
+def test_coin_grant_ledger_and_audit_share_one_id_without_a_header(client, settings):
+    _, csrf = admin_login(client, settings)
+    player = profile(client, sign_in(client))["id"]
+    granted = client.post(
+        f"/api/v1/admin/players/{player}/coins",
+        json={"amount": 5, "reason": "Support credit"},
+        headers=csrf,
+    )
+    assert granted.status_code == 200, granted.text
+
+    async def stored():
+        async with open_platform(settings) as platform, platform.sessions() as db:
+            reference = await db.scalar(
+                select(CoinLedger.reference).where(CoinLedger.player_id == UUID(player))
+            )
+            audited = await db.scalars(
+                select(AdminAudit.request_id).where(AdminAudit.action == "grant_coins")
+            )
+            return reference, {f"admin:{request_id}" for request_id in audited}
+
+    reference, audited = asyncio.run(stored())
+    assert reference in audited
+
+
+def test_console_offers_every_published_season_pack():
+    views = (Path(__file__).parents[1] / "admin-ui/assets/js/views.js").read_text(
+        encoding="utf-8"
+    )
+    listed = views.split("const SEASON_PACKS = [", 1)[1].split("\n];", 1)[0]
+    assert set(re.findall(r'\["([a-z0-9-]+)",', listed)) == set(PACKS)

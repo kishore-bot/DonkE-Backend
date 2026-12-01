@@ -377,6 +377,30 @@
             "title": "Bot",
             "type": "boolean"
           },
+          "character_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Character Id"
+          },
+          "character_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Character Name"
+          },
           "consecutive_timeouts": {
             "default": 0,
             "title": "Consecutive Timeouts",

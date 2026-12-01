@@ -2,9 +2,10 @@
 
 The queue head is read without taking anything, hidden skill and blocks are
 loaded from Postgres, and the Rust `select_table` picks the table: built
-around the longest waiter, inside a skill window that widens with waiting,
-never seating players who blocked each other, parties kept whole. The Lua
-claim then takes exactly those players atomically, re-checking each one.
+around the longest waiter that can form one, inside a skill window that
+widens with waiting, never seating players who blocked each other, parties
+kept whole. The Lua claim then takes exactly those players atomically,
+re-checking each one.
 """
 
 import json
@@ -45,11 +46,10 @@ def choose(
         }
         for entry in entries
     ]
-    oldest = max((candidate["wait_seconds"] for candidate in candidates), default=0)
-    # Bots fill the rest once the longest waiter has waited long enough.
-    min_humans = 1 if oldest >= bot_wait_seconds else seats
     config = {
-        "min_humans": min_humans,
+        "min_humans": seats,
+        # Judged per table, matching the check the Lua claim makes.
+        "bot_fill_after_seconds": bot_wait_seconds,
         "max_seats": seats,
         "base_window": BASE_WINDOW,
         "window_per_second": WINDOW_PER_SECOND,

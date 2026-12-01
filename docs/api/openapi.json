@@ -1757,6 +1757,28 @@
             "title": "Bot",
             "type": "boolean"
           },
+          "character_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "character_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Name"
+          },
           "consecutive_timeouts": {
             "default": 0,
             "title": "Consecutive Timeouts",
@@ -2714,6 +2736,69 @@
         "title": "PlayLimitOutcome",
         "type": "object"
       },
+      "PlaySetup": {
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "display_name_required": {
+            "title": "Display Name Required",
+            "type": "boolean"
+          },
+          "season_cast": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterPreview"
+            },
+            "title": "Season Cast",
+            "type": "array"
+          },
+          "season_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Id"
+          },
+          "season_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Title"
+          }
+        },
+        "required": [
+          "display_name",
+          "display_name_required",
+          "character_id",
+          "season_id",
+          "season_title",
+          "season_cast"
+        ],
+        "title": "PlaySetup",
+        "type": "object"
+      },
       "PlayerDetail": {
         "properties": {
           "coins": {
@@ -3381,6 +3466,17 @@
             ],
             "title": "Room Id"
           },
+          "server_now_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Now Ms"
+          },
           "status": {
             "enum": [
               "idle",
@@ -4012,6 +4108,48 @@
           "expires_at"
         ],
         "title": "RoomInvite",
+        "type": "object"
+      },
+      "SavePlaySetup": {
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Character Id",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "season_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Id"
+          }
+        },
+        "required": [
+          "character_id",
+          "season_id"
+        ],
+        "title": "SavePlaySetup",
         "type": "object"
       },
       "SceneEmote": {
@@ -8823,6 +8961,106 @@
           }
         ],
         "summary": "Update Profile",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/auth/me/play-setup": {
+      "get": {
+        "operationId": "get_play_setup_api_v1_auth_me_play_setup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaySetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Get Play Setup",
+        "tags": [
+          "Identity"
+        ]
+      },
+      "put": {
+        "operationId": "save_play_setup_api_v1_auth_me_play_setup_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePlaySetup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaySetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Save Play Setup",
         "tags": [
           "Identity"
         ]

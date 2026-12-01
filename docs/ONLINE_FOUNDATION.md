@@ -32,7 +32,7 @@ Refresh tokens are stored as digests. Rotation locks the session row, marks ever
 | Matchmake | Send `{"mode": "classic"}` or `{"mode": "ranked"}` to `POST /api/v1/matchmaking/join`. Poll `GET /api/v1/matchmaking/status` until it returns `matched` and a `room_id`. |
 | Stop matchmaking | Call `POST /api/v1/matchmaking/cancel` while queued or matching. Leave the room if matchmaking has already published it. |
 
-Classic uses one queue. Ranked uses MMR bands ending at 1599, 2799 and 3999, plus a final band for 4000 and above. The worker matches a full group of four immediately, or fills the remaining seats with bots once the oldest player has waited ten seconds by default. Seat assignment conveys the bot flag and leaves each bot's player ID empty.
+Classic uses one queue. Ranked uses MMR bands ending at 1599, 2799 and 3999, plus a final band for 4000 and above. The worker matches a full group of four immediately, including a party of four on its own, or fills the remaining seats with bots once a table's longest-waiting player has waited ten seconds by default. It tries the longest waiter first and moves on when no valid table exists for them yet. A party of two or three that nobody joins takes bots after the same wait. Seat assignment conveys the bot flag and leaves each bot's player ID empty.
 
 ## Redis consistency
 
@@ -40,7 +40,7 @@ Classic uses one queue. Ranked uses MMR bands ending at 1599, 2799 and 3999, plu
 2. A claim atomically pops candidate entries, reserves their player memberships and records a deadline using Redis time. The lease owner must match, and the lease must still be live, to finalize.
 3. During finalization, a single script publishes the room and all matching membership pointers. No partial room is visible. A lost finalization response is safe because a committed claim is already gone.
 4. Cancelling a claimed entry writes a tombstone and releases that player immediately. Later rollback restores each uncancelled entry only if it still owns the same claim, preserving its original queue timestamp.
-5. Workers reclaim expired leases. Claims have a five-second default lease. Queue reservations expire after two minutes by default, and idle rooms expire after an hour. A stale worker cannot overwrite a player's newer room or queue.
+5. Workers reclaim expired leases. Claims have a five-second default lease. Queue reservations expire after two minutes by default, the worker removes their queue entries as it reads the queue, and idle rooms expire after an hour. A stale worker cannot overwrite a player's newer room or queue.
 6. A live leave commits the seat change and releases the player's membership in the same Redis operation. It checks the room ID before removing the membership. The former player can search immediately while the other seats finish the old match.
 
 ## Admin foundation

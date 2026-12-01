@@ -10,7 +10,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from donke_engine import OnlineGame
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -25,6 +25,7 @@ from app.modules.matches.schemas.results import MatchReplay
 from app.modules.matches.schemas.state import EventBatch, GameSeat
 from app.modules.matches.services.settlement import persist
 from app.modules.progression.models.season import Season
+from app.modules.progression.services.seasons import lock_season_schedule
 from app.modules.social.services.friends import FriendsService
 
 DEMO_SUBJECTS: tuple[tuple[str, str, Language], ...] = (
@@ -90,7 +91,7 @@ async def seed(platform: Platform) -> list[Profile]:
     await check_storage_ready(platform)
     async with platform.sessions.begin() as db:
         # Use the season scheduling lock so seeding cannot race with admin scheduling.
-        await db.execute(text("SELECT pg_advisory_xact_lock(470052)"))
+        await lock_season_schedule(db)
         players: list[Profile] = []
         for subject, name, language in DEMO_SUBJECTS:
             player = await find_or_create_player(db, subject)

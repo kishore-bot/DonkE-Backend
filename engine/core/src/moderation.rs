@@ -3,7 +3,8 @@
 //!
 //! Matching ignores case and common digit swaps (`5h1t`), and only masks whole
 //! words so names like "Scunthorpe" or "class" are left alone. Indic scripts
-//! count as word characters, including vowel signs.
+//! count as word characters, including vowel signs but not the danda marks.
+//! `@` and `$` stand in for letters; at the edge of a word they are punctuation.
 //!
 //! A pattern ending in `*` also matches the word with any suffix and masks the
 //! whole word. Malayalam, Tamil, Kannada and Telugu attach case endings to the
@@ -25,7 +26,21 @@ fn normalize(character: char) -> char {
 }
 
 fn is_word(character: char) -> bool {
-    character.is_alphanumeric() || matches!(character, '@' | '$' | '\u{0900}'..='\u{0D7F}')
+    // U+0964 and U+0965, the danda marks, end sentences.
+    !matches!(character, '\u{0964}' | '\u{0965}')
+        && (character.is_alphanumeric() || matches!(character, '\u{0900}'..='\u{0D7F}'))
+}
+
+fn is_symbol_letter(character: char) -> bool {
+    matches!(character, '@' | '$')
+}
+
+/// Whether a word goes on into `neighbours`, read outward from a match. Symbol
+/// letters count only when a word character lies beyond them.
+fn continues<'a>(mut neighbours: impl Iterator<Item = &'a char>) -> bool {
+    neighbours
+        .find(|&&character| !is_symbol_letter(character))
+        .is_some_and(|&character| is_word(character))
 }
 
 #[derive(Clone, Debug, Default)]
@@ -120,11 +135,14 @@ impl ChatFilter {
             for &(length, prefix) in &self.nodes[state].ends {
                 let start = index + 1 - length;
                 let mut end = index + 1;
-                let clean_start = start == 0 || !is_word(characters[start - 1]);
-                let clean_end = end == characters.len() || !is_word(characters[end]);
+                let clean_start = !continues(characters[..start].iter().rev());
+                let clean_end = !continues(characters[end..].iter());
                 if clean_start && (clean_end || prefix) {
                     // A root pattern hides the whole word, suffix included.
-                    while prefix && end < characters.len() && is_word(characters[end]) {
+                    while prefix
+                        && end < characters.len()
+                        && (is_word(characters[end]) || is_symbol_letter(characters[end]))
+                    {
                         end += 1;
                     }
                     found.push((start, end));
@@ -187,6 +205,16 @@ mod tests {
         // in the middle of a word.
         assert_eq!(filter.censor("kunnathu"), "kunnathu");
         assert_eq!(filter.censor("അമൈര"), "അമൈര");
+    }
+
+    #[test]
+    fn punctuation_beside_a_word_does_not_hide_it() {
+        let filter = ChatFilter::new(&["ass", "idiot", "गांड"]);
+        assert_eq!(filter.censor("idiot@ and @idiot$$"), "*****@ and @*****$$");
+        assert_eq!(filter.censor("गांड। गांड॥"), "****। ****॥");
+        assert_eq!(filter.censor("a$$!"), "***!");
+        // Between letters the symbols still stand in for them.
+        assert_eq!(filter.censor("p@ss cl@$$ idiot@x"), "p@ss cl@$$ idiot@x");
     }
 
     #[test]
