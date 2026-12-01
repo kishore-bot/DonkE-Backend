@@ -9271,7 +9271,7 @@
     },
     "/api/v1/chat/{channel}": {
       "get": {
-        "description": "Global or room chat, oldest first. Poll with `after` = `next_after`.",
+        "description": "Global, room or friend chat, oldest first. Poll with `after` = `next_after`.",
         "operationId": "read_chat_api_v1_chat__channel__get",
         "parameters": [
           {
@@ -9279,7 +9279,7 @@
             "name": "channel",
             "required": true,
             "schema": {
-              "pattern": "^(global|room:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "pattern": "^(global|room:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|friend:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "title": "Channel",
               "type": "string"
             }
@@ -9352,7 +9352,7 @@
             "name": "channel",
             "required": true,
             "schema": {
-              "pattern": "^(global|room:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "pattern": "^(global|room:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|friend:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "title": "Channel",
               "type": "string"
             }

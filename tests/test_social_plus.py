@@ -356,3 +356,46 @@ def test_malformed_room_channels_are_rejected_not_crashing(client):
     ):
         response = client.get(f"/api/v1/chat/{channel}", headers=headers(tokens))
         assert response.status_code == 422, (channel, response.status_code)
+
+
+@pytest.mark.integration
+def test_friend_chat_is_private_to_two_accepted_friends(client, settings):
+    asha, bimal, cara = (sign_in(client) for _ in range(3))
+    a, b = (profile(client, tokens)["id"] for tokens in (asha, bimal))
+
+    def post(sender, other, text="hello"):
+        return client.post(
+            f"/api/v1/chat/friend:{other}",
+            json={"text": text},
+            headers=headers(sender),
+        )
+
+    def read(reader, other):
+        return client.get(f"/api/v1/chat/friend:{other}", headers=headers(reader))
+
+    assert post(asha, b).json()["error"]["code"] == "friend_required"
+    client.post(f"/api/v1/friends/{b}", headers=headers(asha))
+    assert post(asha, b).status_code == 403  # only requested so far
+    assert (
+        client.put(f"/api/v1/friends/{a}", headers=headers(bimal)).status_code == 204
+    )
+
+    sent = post(asha, b, "ready for a duel, idiot?")
+    assert sent.status_code == 201, sent.text
+    reply = post(bimal, a, "always")
+    assert reply.status_code == 201, reply.text
+    for reader, other in ((asha, b), (bimal, a)):
+        messages = read(reader, other).json()["messages"]
+        assert [item["text"] for item in messages] == [
+            "ready for a duel, *****?",
+            "always",
+        ]
+    # A third player naming either friend reaches no conversation of theirs.
+    for other in (a, b):
+        assert read(cara, other).status_code == 403
+        assert post(cara, other).status_code == 403
+    assert post(asha, a).status_code == 422
+
+    client.post(f"/api/v1/blocks/{a}", headers=headers(bimal))
+    assert read(asha, b).status_code == 403
+    assert post(bimal, a).status_code == 403
