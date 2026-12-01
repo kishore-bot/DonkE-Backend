@@ -59,6 +59,12 @@ class Settings(BaseSettings):
     # app/core/storage.py. "none" switches the feature off.
     ai_provider: str = Field(default="gemini", max_length=40)
     storage_provider: str = Field(default="s3", max_length=40)
+    # Voice chat between players, as space-separated URLs. A TURN relay
+    # carries audio when a direct path is blocked and hides addresses in matches.
+    voice_chat_stun_urls: str = Field(default="", max_length=500)
+    voice_chat_turn_urls: str = Field(default="", max_length=500)
+    voice_chat_turn_secret: SecretStr | None = None
+    voice_chat_turn_seconds: int = Field(default=14400, ge=600, le=86400)
     gemini_api_key: SecretStr | None = None
     season_media_bucket: str | None = None
     season_media_endpoint: HttpUrl | None = None
@@ -92,7 +98,7 @@ class Settings(BaseSettings):
     ai_voice_daily_calls: int = Field(default=100, ge=0, le=5000)
     voice_concurrency: int = Field(default=2, ge=1, le=8)
 
-    @field_validator("admin_totp_key", mode="before")
+    @field_validator("admin_totp_key", "voice_chat_turn_secret", mode="before")
     @classmethod
     def unset_when_blank(cls, value: object) -> object:
         # Compose passes optional keys as "" when unset; that means "not set".
@@ -121,6 +127,15 @@ class Settings(BaseSettings):
             and len(self.admin_totp_key.get_secret_value().encode()) < 32
         ):
             raise ValueError("The admin TOTP key must contain at least 32 bytes")
+        relay = self.voice_chat_turn_urls.split()
+        if any(not url.startswith(("turn:", "turns:")) for url in relay):
+            raise ValueError("Voice relay URLs start with turn: or turns:")
+        stun = self.voice_chat_stun_urls.split()
+        if any(not url.startswith(("stun:", "stuns:")) for url in stun):
+            raise ValueError("Voice STUN URLs start with stun: or stuns:")
+        secret = self.voice_chat_turn_secret
+        if relay and (secret is None or len(secret.get_secret_value()) < 32):
+            raise ValueError("A voice relay needs a secret of at least 32 characters")
         if self.queue_ttl_seconds <= self.bot_fill_seconds + self.claim_lease_seconds:
             raise ValueError("The queue TTL must exceed bot fill wait plus claim lease")
         return self

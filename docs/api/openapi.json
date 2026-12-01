@@ -1968,6 +1968,44 @@
         "title": "GoogleSignIn",
         "type": "object"
       },
+      "IceServer": {
+        "properties": {
+          "credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          },
+          "urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Urls",
+            "type": "array"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "urls"
+        ],
+        "title": "IceServer",
+        "type": "object"
+      },
       "Insights": {
         "properties": {
           "accuracy": {
@@ -5635,6 +5673,57 @@
         "title": "Vettu",
         "type": "object"
       },
+      "VoiceChannel": {
+        "description": "Who is talking in a channel, without joining it.",
+        "properties": {
+          "peers": {
+            "items": {
+              "$ref": "#/components/schemas/VoicePeer"
+            },
+            "title": "Peers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "peers"
+        ],
+        "title": "VoiceChannel",
+        "type": "object"
+      },
+      "VoiceJoined": {
+        "properties": {
+          "ice_servers": {
+            "items": {
+              "$ref": "#/components/schemas/IceServer"
+            },
+            "title": "Ice Servers",
+            "type": "array"
+          },
+          "peers": {
+            "items": {
+              "$ref": "#/components/schemas/VoicePeer"
+            },
+            "title": "Peers",
+            "type": "array"
+          },
+          "relay_only": {
+            "title": "Relay Only",
+            "type": "boolean"
+          },
+          "session": {
+            "title": "Session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session",
+          "peers",
+          "ice_servers",
+          "relay_only"
+        ],
+        "title": "VoiceJoined",
+        "type": "object"
+      },
       "VoiceLocale": {
         "enum": [
           "en",
@@ -5692,6 +5781,155 @@
         "title": "VoiceOption",
         "type": "object"
       },
+      "VoicePeer": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "player_id": {
+            "format": "uuid",
+            "title": "Player Id",
+            "type": "string"
+          },
+          "session": {
+            "title": "Session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player_id",
+          "name",
+          "session"
+        ],
+        "title": "VoicePeer",
+        "type": "object"
+      },
+      "VoicePoll": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "pattern": "^\\d+-\\d+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "session": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "title": "VoicePoll",
+        "type": "object"
+      },
+      "VoiceSignal": {
+        "properties": {
+          "data": {
+            "title": "Data",
+            "type": "string"
+          },
+          "from_id": {
+            "format": "uuid",
+            "title": "From Id",
+            "type": "string"
+          },
+          "from_session": {
+            "title": "From Session",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "offer",
+              "answer",
+              "candidate"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from_id",
+          "from_session",
+          "link",
+          "kind",
+          "data"
+        ],
+        "title": "VoiceSignal",
+        "type": "object"
+      },
+      "VoiceSignalPost": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Data",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "offer",
+              "answer",
+              "candidate"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Link",
+            "type": "string"
+          },
+          "session": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session",
+            "type": "string"
+          },
+          "to_id": {
+            "format": "uuid",
+            "title": "To Id",
+            "type": "string"
+          },
+          "to_session": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "To Session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session",
+          "to_id",
+          "to_session",
+          "link",
+          "kind",
+          "data"
+        ],
+        "title": "VoiceSignalPost",
+        "type": "object"
+      },
       "VoiceStatus": {
         "properties": {
           "status": {
@@ -5709,6 +5947,42 @@
           "status"
         ],
         "title": "VoiceStatus",
+        "type": "object"
+      },
+      "VoiceUpdate": {
+        "properties": {
+          "next_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          },
+          "peers": {
+            "items": {
+              "$ref": "#/components/schemas/VoicePeer"
+            },
+            "title": "Peers",
+            "type": "array"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "peers",
+          "signals",
+          "next_after"
+        ],
+        "title": "VoiceUpdate",
         "type": "object"
       },
       "WalletView": {
@@ -14372,6 +14646,314 @@
         "summary": "Character Model",
         "tags": [
           "Season media"
+        ]
+      }
+    },
+    "/api/v1/voice-chat/{channel}": {
+      "delete": {
+        "description": "Leave. Only the named session is removed, never a newer one.",
+        "operationId": "leave_voice_channel_api_v1_voice_chat__channel__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "pattern": "^(match|friend):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Channel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Session",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Leave Voice Channel",
+        "tags": [
+          "Social"
+        ]
+      },
+      "get": {
+        "description": "Who is talking in a match or friend channel.",
+        "operationId": "view_voice_channel_api_v1_voice_chat__channel__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "pattern": "^(match|friend):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Channel",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceChannel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "View Voice Channel",
+        "tags": [
+          "Social"
+        ]
+      },
+      "post": {
+        "description": "Join, then poll every few seconds to stay in the channel.",
+        "operationId": "join_voice_channel_api_v1_voice_chat__channel__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "pattern": "^(match|friend):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Channel",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceJoined"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Join Voice Channel",
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/api/v1/voice-chat/{channel}/poll": {
+      "post": {
+        "description": "Stay in the channel and collect connection messages from the others.",
+        "operationId": "poll_voice_channel_api_v1_voice_chat__channel__poll_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "pattern": "^(match|friend):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Channel",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoicePoll"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceUpdate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Poll Voice Channel",
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/api/v1/voice-chat/{channel}/signals": {
+      "post": {
+        "description": "Pass an offer, answer or ICE candidate to one other player.",
+        "operationId": "send_voice_signal_api_v1_voice_chat__channel__signals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "pattern": "^(match|friend):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Channel",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceSignalPost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Send Voice Signal",
+        "tags": [
+          "Social"
         ]
       }
     },

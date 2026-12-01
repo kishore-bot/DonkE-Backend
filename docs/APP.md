@@ -18,10 +18,22 @@ DonkE is a portrait-first mobile website. React and TypeScript own the interface
 | **Replay** | Step forward, scrub, or jump to Strike, Escape, or Finish | A bundled public sample or participant-authorized public event batches from a match. |
 | **Coach** | Ask a rules question, read a cited rule, or inspect a recorded story event | Curated answers, source IDs, rival move estimates, and exact replay references. |
 | **Progress** | Claim gifts, reopen recent results, inspect achievements, or buy cosmetics | Wallet, catalog, season tiers, claimable act rewards, standings and recent match IDs. |
-| **Friends** | Manage friendships, chat privately with a friend, handle party invites, and enroll the squad finale | Account-scoped friend and party state, head-to-head results and aggregate squad progress. A friend channel (`friend:{player_id}`) opens only to two accepted friends, keeps the last 100 messages and expires 30 days after the latest one. |
+| **Friends** | Manage friendships, chat privately with a friend, handle party invites, and enroll the squad finale | Account-scoped friend and party state, head-to-head results and aggregate squad progress. A friend channel (`friend:{player_id}`) opens only to two accepted friends, keeps the last 100 messages and expires 30 days after the latest one. The same two friends can talk in [voice chat](#voice-chat). |
 | **Profile and collection** | View identity, switch the theme, replay past chapters, or replay an owned transformation | Account profile, past-season collection, chapter clears and final-form ownership. |
 
 Play, Coach, Progress, Friends, and Profile form the bottom navigation. Roster, story and replay surfaces follow the same portrait shell. [Season roadmap](https://github.com/kishore-bot/DonkE-Frontend/blob/dev-deploy/docs/SEASONAL_AI_GAME_PLAN.md) · [API catalog](api/README.md)
+
+## Voice chat
+
+Voice runs between browsers (WebRTC). The API never receives, stores or records audio. Channel `match:{game_id}` admits the seated players who have not left, and `friend:{player_id}` admits two accepted friends. `POST /api/v1/voice-chat/{channel}` joins and returns a session ID with the STUN and TURN servers. The client then polls `.../poll` to stay in the channel and to collect connection messages, which it sends with `.../signals`. A player who stops polling for 12 seconds drops out. Blocked players never see each other, and a moderator's chat mute also ends voice.
+
+| Setting | Meaning |
+| --- | --- |
+| `DONKE_VOICE_CHAT_TURN_URLS` | Space-separated `turn:` or `turns:` addresses of the relay |
+| `DONKE_VOICE_CHAT_TURN_SECRET` | Secret shared with the relay, at least 32 characters; each player receives an expiring password signed with it |
+| `DONKE_VOICE_CHAT_STUN_URLS` | Space-separated `stun:` addresses |
+
+Without a relay, players connect directly. That fails on many mobile networks, and each player can learn the other's IP address, including strangers in a match. **Run a relay before offering voice to the public.** [`compose.relay.yml`](../compose.relay.yml) starts [coturn](https://github.com/coturn/coturn) on a server with a public address (`DONKE_RELAY_PUBLIC_IP`); with it, match audio uses the relay only. Open TCP and UDP 3478 and UDP 49160-49260. Networks that block those ports need a `turns:` address on port 443 with a certificate, which this file does not set up.
 
 ## Client contracts and recovery
 

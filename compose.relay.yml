@@ -1,0 +1,41 @@
+# Optional voice chat relay (TURN). Add it on a server with a reachable address:
+#
+#   podman compose --env-file .env.dev -f compose.yml -f compose.relay.yml up -d
+#
+# Open TCP and UDP 3478 and UDP 49160-49260 in the firewall.
+services:
+  relay:
+    image: docker.io/coturn/coturn:4.19.2-alpine
+    # A relay hands out many ports, so it shares the host network.
+    network_mode: host
+    restart: unless-stopped
+    command:
+      - --log-file=stdout
+      - --realm=donke
+      - --use-auth-secret
+      - --static-auth-secret=${DONKE_VOICE_CHAT_TURN_SECRET:?Set DONKE_VOICE_CHAT_TURN_SECRET}
+      - --listening-port=3478
+      - --external-ip=${DONKE_RELAY_PUBLIC_IP:?Set DONKE_RELAY_PUBLIC_IP}
+      - --min-port=49160
+      - --max-port=49260
+      - --fingerprint
+      - --no-tls
+      - --no-tcp-relay
+      - --no-multicast-peers
+      # Audio needs very little; these stop the relay being used for bulk traffic.
+      - --user-quota=12
+      - --total-quota=100
+      - --max-bps=40000
+      # Never relay into private networks. The relay's own address stays
+      # allowed so two relayed players can reach each other.
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --allowed-peer-ip=${DONKE_RELAY_PUBLIC_IP}
