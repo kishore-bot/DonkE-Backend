@@ -2,15 +2,18 @@ import asyncio
 import base64
 import hashlib
 import hmac
+from time import monotonic
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
 from test_admin_console import admin_login
 from test_multiplayer import prepare_match, ready_room
 from test_online import client as client  # noqa: PLC0414
-from test_online import headers, profile, sign_in
+from test_online import create_app, headers, profile, sign_in
 from test_online import settings as settings  # noqa: PLC0414
+from test_online import TestGoogle
 from test_social_plus import befriend
 
 from app.core.config import Settings
@@ -18,6 +21,7 @@ from app.core.platform import open_platform
 from app.modules.matches.services.match import MatchService
 from app.modules.social.helpers.ice import ice_servers
 from app.modules.social.repositories import voice_chat as voice_repo
+from app.modules.social.schemas.voice_chat import VoicePeer, VoiceSignalPost
 
 RELAY_SECRET = "synthetic-relay-secret-with-32-characters"
 
@@ -220,6 +224,85 @@ def test_match_voice_is_for_seated_players_and_respects_blocks(settings):
         assert update["peers"] == [] and update["signals"] == []
         refused = second.signal(theirs, ids[0], joined["session"])
         assert refused.status_code == 403 and code(refused) == "player_blocked"
+
+
+@pytest.mark.integration
+def test_voice_poll_waits_then_wakes_on_a_signal_or_a_new_member(settings):
+    config = settings.model_copy(update={"voice_chat_poll_block_ms": 3000})
+    channel = f"match:{uuid4()}"
+    asha, bimal, cara = UUID(int=1), UUID(int=2), UUID(int=3)
+
+    async def run():
+        async with open_platform(config) as platform:
+            await voice_repo.enter(
+                platform, channel, VoicePeer(player_id=asha, name="Asha", session="sa")
+            )
+            await voice_repo.enter(
+                platform,
+                channel,
+                VoicePeer(player_id=bimal, name="Bimal", session="sb"),
+            )
+
+            # With nothing waiting, the poll holds open until its own timeout.
+            start = monotonic()
+            await voice_repo.wait_signal(platform, channel, asha, None, 400)
+            assert 0.3 <= monotonic() - start < 2.0
+
+            async def signal_soon():
+                await asyncio.sleep(0.2)
+                await voice_repo.send_signal(
+                    platform,
+                    channel,
+                    bimal,
+                    VoiceSignalPost(
+                        session="sb",
+                        to_id=asha,
+                        to_session="sa",
+                        link="l",
+                        kind="offer",
+                        data="{}",
+                    ),
+                )
+
+            # A connection message wakes a waiting poll long before its timeout.
+            start = monotonic()
+            await asyncio.gather(
+                voice_repo.wait_signal(platform, channel, asha, None, 3000),
+                signal_soon(),
+            )
+            assert monotonic() - start < 1.5
+
+            async def join_soon():
+                await asyncio.sleep(0.2)
+                await voice_repo.enter(
+                    platform,
+                    channel,
+                    VoicePeer(player_id=cara, name="Cara", session="sc"),
+                )
+
+            # A new member joining wakes the others through the roster marker.
+            start = monotonic()
+            await asyncio.gather(
+                voice_repo.wait_signal(platform, channel, asha, None, 3000), join_soon()
+            )
+            assert monotonic() - start < 1.5
+
+    asyncio.run(run())
+
+
+@pytest.mark.integration
+def test_voice_poll_endpoint_holds_an_idle_channel(settings):
+    config = settings.model_copy(update={"voice_chat_poll_block_ms": 500})
+    with TestClient(
+        create_app(config, TestGoogle()), base_url="https://testserver"
+    ) as client:
+        asha, bimal = (sign_in(client) for _ in range(2))
+        _, b_id = befriend(client, asha, bimal)
+        mine = talk(client, asha, f"friend:{b_id}").join().json()["session"]
+        start = monotonic()
+        update = talk(client, asha, f"friend:{b_id}").poll(mine).json()
+        assert monotonic() - start >= 0.4
+        assert update["peers"] == [] and update["signals"] == []
 
 
 @pytest.mark.integration

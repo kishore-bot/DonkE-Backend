@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     voice_chat_turn_urls: str = Field(default="", max_length=500)
     voice_chat_turn_secret: SecretStr | None = None
     voice_chat_turn_seconds: int = Field(default=14400, ge=600, le=86400)
+    # How long a voice poll waits for a connection message before returning
+    # empty. 0 answers at once (the client paces itself); a positive value
+    # long-polls, which cuts idle requests. Capped below the peer timeout so a
+    # waiting poll still refreshes the player's presence in time.
+    voice_chat_poll_block_ms: int = Field(default=0, ge=0, le=20000)
     gemini_api_key: SecretStr | None = None
     season_media_bucket: str | None = None
     season_media_endpoint: HttpUrl | None = None

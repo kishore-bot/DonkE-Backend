@@ -70,7 +70,7 @@ jobs:
         run: rustup toolchain install 1.96.0 --profile minimal
       - name: Install the Podman Compose provider
         run: |
-          uv tool install podman-compose==1.5.0
+          uv tool install podman-compose==1.6.0
           uv tool dir --bin >> "$GITHUB_PATH"
       - name: Build and smoke-test the Podman stack
         env:

@@ -1,9 +1,12 @@
 """Voice chat signalling in Redis. Audio travels between browsers; the server
 only keeps who is in a channel and passes their connection messages along."""
 
+import contextlib
 from collections.abc import Awaitable
 from typing import Any, cast
 from uuid import UUID
+
+from redis.exceptions import RedisError
 
 from app.core.platform import Platform
 from app.modules.social.helpers.redis_keys import key, text
@@ -53,6 +56,7 @@ async def enter(platform: Platform, channel: str, joined: VoicePeer) -> None:
         pipe.hset(name, field, joined.model_dump_json())
         pipe.hexpire(name, PEER_SECONDS, field)
         await pipe.execute()
+    await _wake_others(platform, channel, joined.player_id)
 
 
 async def keep(platform: Platform, channel: str, player: UUID) -> None:
@@ -66,6 +70,40 @@ async def remove(platform: Platform, channel: str, player: UUID) -> None:
     await platform.redis.execute_command(
         "HDEL", _peers_key(platform, channel), str(player)
     )
+    await _wake_others(platform, channel, player)
+
+
+async def _wake_others(platform: Platform, channel: str, mover: UUID) -> None:
+    """Nudge the other members' streams so a waiting poll notices the roster
+    change at once. The marker carries no recipient, so `read_signals` skips it."""
+    roster = await peers(platform, channel)
+    for member in roster:
+        if member == mover:
+            continue
+        stream = _signals_key(platform, channel, member)
+        await platform.redis.xadd(
+            stream,
+            {"to_session": "", "kind": "roster"},
+            maxlen=SIGNAL_KEEP,
+            approximate=True,
+        )
+        await platform.redis.expire(stream, SIGNAL_SECONDS)
+
+
+async def wait_signal(
+    platform: Platform, channel: str, player: UUID, after: str | None, block_ms: int
+) -> None:
+    """Block until a new entry lands on the player's stream, or the timeout
+    passes. Capped below the peer timeout so the caller can refresh presence
+    before it expires."""
+    ceiling = max(0, (PEER_SECONDS - 3) * 1000)
+    block = min(block_ms, ceiling)
+    if block <= 0:
+        return
+    stream = _signals_key(platform, channel, player)
+    # The caller re-reads the stream regardless, so a transient wait error is fine.
+    with contextlib.suppress(RedisError):
+        await platform.redis.xread({stream: after or "$"}, count=1, block=block)
 
 
 async def send_signal(
