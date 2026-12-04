@@ -141,6 +141,20 @@ async def poll_voice_channel(
     signals, cursor = await voice_repo.read_signals(
         social.platform, stream, player_id, body.session, body.after, hidden
     )
+    block_ms = social.platform.settings.voice_chat_poll_block_ms
+    if not signals and block_ms:
+        # Nothing waiting: hold the request open until a message or roster
+        # change arrives, so an idle channel barely polls. Presence, peers and
+        # the muted check are all refreshed once the wait ends.
+        await voice_repo.wait_signal(
+            social.platform, stream, player_id, cursor, block_ms
+        )
+        await own_session(social, stream, player_id, body.session)
+        await voice_repo.keep(social.platform, stream, player_id)
+        others, hidden = await audible_peers(social, stream, player_id)
+        signals, cursor = await voice_repo.read_signals(
+            social.platform, stream, player_id, body.session, cursor, hidden
+        )
     return voice_chat.VoiceUpdate(peers=others, signals=signals, next_after=cursor)
 
 
