@@ -4,7 +4,11 @@ from fastapi import APIRouter, Path
 
 from app.modules.identity.dependencies import CurrentPlayer, PlayerWrites
 from app.modules.progression.dependencies import Store
-from app.modules.progression.schemas.store import CatalogItem, WalletView
+from app.modules.progression.schemas.store import (
+    CatalogItem,
+    DailyLoginReward,
+    WalletView,
+)
 
 router = APIRouter()
 
@@ -14,6 +18,11 @@ Sku = Annotated[str, Path(min_length=1, max_length=80)]
 @router.get("/store/wallet")
 async def balance(player: CurrentPlayer, progress: Store) -> WalletView:
     return WalletView(coins=await progress.balance(player.profile.id))
+
+
+@router.post("/store/daily-login", dependencies=PlayerWrites)
+async def daily_login(player: CurrentPlayer, progress: Store) -> DailyLoginReward:
+    return await progress.claim_daily_login(player.profile.id)
 
 
 @router.get("/store/catalog")

@@ -325,6 +325,61 @@
         "title": "AllSafeOutcome",
         "type": "object"
       },
+      "ArcChoice": {
+        "properties": {
+          "chapter": {
+            "title": "Chapter",
+            "type": "string"
+          },
+          "hero": {
+            "$ref": "#/components/schemas/Hero"
+          }
+        },
+        "required": [
+          "hero",
+          "chapter"
+        ],
+        "title": "ArcChoice",
+        "type": "object"
+      },
+      "ArcView": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hero"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cleared": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Cleared",
+            "type": "object"
+          },
+          "starter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hero"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "starter",
+          "active",
+          "cleared"
+        ],
+        "title": "ArcView",
+        "type": "object"
+      },
       "ArchiveChapter": {
         "properties": {
           "id": {
@@ -1299,6 +1354,41 @@
         "title": "CueView",
         "type": "object"
       },
+      "DailyLoginReward": {
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "integer"
+          },
+          "credited": {
+            "title": "Credited",
+            "type": "boolean"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "reward_coins": {
+            "title": "Reward Coins",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reward_coins",
+          "credited",
+          "balance",
+          "server_time",
+          "resets_at"
+        ],
+        "title": "DailyLoginReward",
+        "type": "object"
+      },
       "Dashboard": {
         "properties": {
           "active_games": {
@@ -1968,6 +2058,13 @@
         "title": "GoogleSignIn",
         "type": "object"
       },
+      "Hero": {
+        "enum": [
+          "asta",
+          "yuno"
+        ],
+        "type": "string"
+      },
       "IceServer": {
         "properties": {
           "credential": {
@@ -2356,6 +2453,100 @@
           "players"
         ],
         "title": "MatchRow",
+        "type": "object"
+      },
+      "MedalOffer": {
+        "properties": {
+          "owned": {
+            "title": "Owned",
+            "type": "boolean"
+          },
+          "price": {
+            "title": "Price",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "title",
+          "price",
+          "owned"
+        ],
+        "title": "MedalOffer",
+        "type": "object"
+      },
+      "MedalShop": {
+        "properties": {
+          "bonus_in": {
+            "title": "Bonus In",
+            "type": "integer"
+          },
+          "character_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "medals": {
+            "title": "Medals",
+            "type": "integer"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/MedalOffer"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "redeem_until": {
+            "format": "date-time",
+            "title": "Redeem Until",
+            "type": "string"
+          },
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "season_id",
+          "title",
+          "ends_at",
+          "redeem_until",
+          "points",
+          "medals",
+          "bonus_in",
+          "character_id",
+          "offers"
+        ],
+        "title": "MedalShop",
         "type": "object"
       },
       "MediaReview": {
@@ -3222,6 +3413,16 @@
       "PracticeRequest": {
         "additionalProperties": false,
         "properties": {
+          "arc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArcChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "level": {
             "default": "medium",
             "enum": [
@@ -9543,6 +9744,52 @@
         ]
       }
     },
+    "/api/v1/campaign/me": {
+      "get": {
+        "operationId": "campaign_progress_api_v1_campaign_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArcView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Campaign Progress",
+        "tags": [
+          "Progression"
+        ]
+      }
+    },
     "/api/v1/chat/{channel}": {
       "get": {
         "description": "Global, room or friend chat, oldest first. Poll with `after` = `next_after`.",
@@ -9784,6 +10031,125 @@
         "summary": "Coach Insights",
         "tags": [
           "AI"
+        ]
+      }
+    },
+    "/api/v1/events/medals": {
+      "get": {
+        "operationId": "medal_events_api_v1_events_medals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MedalShop"
+                  },
+                  "title": "Response Medal Events Api V1 Events Medals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Medal Events",
+        "tags": [
+          "Progression"
+        ]
+      }
+    },
+    "/api/v1/events/{season_id}/offers/{sku}/redeem": {
+      "post": {
+        "operationId": "redeem_offer_api_v1_events__season_id__offers__sku__redeem_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Season Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedalShop"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Redeem Offer",
+        "tags": [
+          "Progression"
         ]
       }
     },
@@ -11428,6 +11794,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
         "summary": "Create Practice",
         "tags": [
           "Practice"
@@ -13425,6 +13796,52 @@
           }
         ],
         "summary": "Catalog",
+        "tags": [
+          "Progression"
+        ]
+      }
+    },
+    "/api/v1/store/daily-login": {
+      "post": {
+        "operationId": "daily_login_api_v1_store_daily_login_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyLoginReward"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Daily Login",
         "tags": [
           "Progression"
         ]
