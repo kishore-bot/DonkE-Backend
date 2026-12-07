@@ -9,7 +9,7 @@ from donke_engine import PracticeGame
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.modules.game.dto.practice_session import PracticeSession
+from app.modules.game.dto.practice_session import EventAdmission, PracticeSession
 from app.modules.game.dto.story_pin import StoryPin
 from app.modules.game.helpers.seeded_duel import SeededDuel
 
@@ -74,7 +74,7 @@ class PracticeRepository:
         finished = sorted(
             (session.story is not None, session.expires_at, game_id)
             for game_id, session in sessions.items()
-            if session.finished
+            if session.finished and not session.reward_pending
         )
         for *_, game_id in finished[:excess]:
             del sessions[game_id]
@@ -97,6 +97,7 @@ class PracticeRepository:
         game: PracticeGame | SeededDuel,
         story: StoryPin | None,
         ttl_seconds: int,
+        event: EventAdmission | None = None,
     ) -> None:
         with self._lock:
             self._sessions[game_id] = PracticeSession(
@@ -105,6 +106,7 @@ class PracticeRepository:
                 expires_at=monotonic() + ttl_seconds,
                 client=client,
                 story=story,
+                event=event,
             )
             self._release(client)
 

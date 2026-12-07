@@ -12,6 +12,7 @@ those entries into `analyse_match` tasks, so a broker outage never blocks a
 match from finishing.
 """
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from taskiq import (
@@ -30,6 +31,7 @@ from taskiq_redis import RedisStreamBroker
 from app.core.config import Settings
 from app.core.platform import Platform, open_platform
 from app.modules.ai.services.fair_play import drain, run_analysis
+from app.modules.progression.services.medals import exchange_expired
 from app.workers.maintenance import prune_sessions, sweep_media
 
 settings = Settings()
@@ -97,3 +99,9 @@ async def sweep_orphaned_media(
 ) -> int:
     """Hourly: delete stored season objects that no media row references."""
     return await sweep_media(platform)
+
+
+@broker.task(task_name="donke.exchange_medals", schedule=[{"cron": "*/5 * * * *"}])
+async def exchange_event_medals(platform: Platform = PLATFORM) -> int:
+    async with platform.sessions.begin() as db:
+        return await exchange_expired(db, datetime.now(UTC))

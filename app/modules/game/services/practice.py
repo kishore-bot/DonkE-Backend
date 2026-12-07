@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from secrets import token_urlsafe
 from typing import Literal
 from uuid import UUID, uuid4
@@ -6,7 +7,7 @@ from donke_engine import PracticeGame
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.modules.game.dto.practice_session import RecordedPlay
+from app.modules.game.dto.practice_session import EventAdmission, RecordedPlay
 from app.modules.game.dto.story_pin import StoryPin
 from app.modules.game.helpers.commands import hint_game, play_game, validate_retry
 from app.modules.game.helpers.seeded_duel import SeededDuel, build_duel
@@ -32,6 +33,7 @@ class PracticeService:
         *,
         story: StoryPin | None = None,
         seed: int = 0,
+        event: EventAdmission | None = None,
     ) -> PracticeCreated:
         self.repository.reserve(client, self.settings)
         try:
@@ -55,6 +57,7 @@ class PracticeService:
                 game,
                 story,
                 self.settings.practice_session_ttl_seconds,
+                event,
             )
         except BaseException:
             self.repository.release(client)
@@ -100,4 +103,7 @@ class PracticeService:
             session.plays[command.request_id] = RecordedPlay(command, update)
             session.game = next_game
             session.finished = update.view.outcome is not None
+            if session.finished:
+                session.reward_pending = session.event is not None
+                session.finished_at = datetime.now(UTC)
             return update

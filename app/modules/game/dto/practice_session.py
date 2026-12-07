@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from threading import Lock
 from uuid import UUID
 
@@ -8,12 +9,21 @@ from app.modules.game.dto.story_pin import StoryPin
 from app.modules.game.helpers.seeded_duel import SeededDuel
 from app.modules.game.schemas.practice import PracticeHint, PracticePlayRequest
 from app.modules.game.schemas.views import GameUpdate
+from app.modules.progression.schemas.arcs import ArcChoice
 
 
 @dataclass(frozen=True, slots=True)
 class RecordedPlay:
     command: PracticePlayRequest
     outcome: GameUpdate
+
+
+@dataclass(frozen=True, slots=True)
+class EventAdmission:
+    season_id: UUID | None
+    player_id: UUID
+    character_id: str | None
+    arc: ArcChoice | None = None
 
 
 @dataclass(slots=True)
@@ -23,6 +33,9 @@ class PracticeSession:
     expires_at: float
     client: str = "unknown"
     story: StoryPin | None = None
+    event: EventAdmission | None = None
+    reward_pending: bool = False
+    finished_at: datetime | None = None
     finished: bool = False
     plays: dict[UUID, RecordedPlay] = field(default_factory=dict)
     # Serialises plays within one match; other matches never wait on it.

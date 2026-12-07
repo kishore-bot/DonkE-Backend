@@ -26,6 +26,8 @@ from app.modules.game.schemas.practice import (
 )
 from app.modules.game.schemas.story import StoryEvent
 from app.modules.game.schemas.views import GameUpdate
+from app.modules.progression.models.season import Season
+from app.modules.progression.services.medals import record_game
 from app.modules.progression.services.seasons import lock_season_schedule
 
 PIN = TypeAdapter(StoryPin)
@@ -150,6 +152,15 @@ class StoryStore:
             if row.finished:
                 finished_at = datetime.now(UTC)
                 row.expires_at = finished_at + FINISHED_RETENTION
+                pin = PIN.validate_python(row.pin)
+                await record_game(
+                    db,
+                    await db.get(Season, row.season_id),
+                    row.player_id,
+                    game_id,
+                    pin.character_id,
+                    finished_at,
+                )
                 await remember(
                     db, PIN.validate_python(row.pin), finished_at, next_game.journal
                 )
