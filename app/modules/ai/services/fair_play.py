@@ -3,11 +3,13 @@ engine turns a player's recent decisions into signals and a score. A score at
 or above QUEUE_SCORE opens a case for a moderator. Nothing is sanctioned
 automatically."""
 
+import asyncio
 import json
 import logging
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from donke_engine import fair_play_stats
 from sqlalchemy import select
@@ -18,9 +20,10 @@ from app.core.platform import Platform
 from app.modules.ai.models.fair_play_case import FairPlayCase
 from app.modules.ai.models.match_analysis import MatchAnalysis
 from app.modules.ai.repositories.fair_play_queue import (
+    LEASE_SECONDS,
     QUEUE_SCORE,
     claim_pending,
-    pending_key,
+    transition,
 )
 from app.modules.ai.schemas.coaching import Sample
 from app.modules.ai.schemas.fair_play import CaseView, Resolve
@@ -96,26 +99,52 @@ async def analyse_ranked(platform: Platform, game_id: UUID) -> int:
     return opened
 
 
-async def run_analysis(platform: Platform, game: str) -> int:
-    """Analyse one claimed match. Store errors raise, so the job retries;
-    a replay that can never be analysed is dropped."""
+async def run_analysis(platform: Platform, game: str, owner: str) -> int:
+    if not await transition(platform, "active", owner, game):
+        return 0
+
+    async def renew() -> None:
+        while True:
+            await asyncio.sleep(LEASE_SECONDS / 4)
+            if not await transition(platform, "renew", owner, game):
+                return
+
+    heartbeat = asyncio.create_task(renew())
     try:
         opened = await analyse_ranked(platform, UUID(game))
-    except AppError as error:
-        logger.info("Skipping analysis of %s (%s)", game, error.code)
-        opened = 0
-    await platform.redis.zrem(pending_key(platform), game)
+    except Exception as error:
+        permanent = isinstance(error, AppError) and error.status in {404, 409}
+        reason = error.code if isinstance(error, AppError) else type(error).__name__
+        logger.warning("Analysis of %s failed (%s)", game, reason)
+        await transition(
+            platform, "failed" if permanent else "retry", owner, game, reason
+        )
+        return 0
+    finally:
+        heartbeat.cancel()
+        with suppress(asyncio.CancelledError):
+            await heartbeat
+    await transition(platform, "done", owner, game)
     return opened
 
 
 async def drain(
-    platform: Platform, send: Callable[[str], Awaitable[object]], limit: int = 20
+    platform: Platform, send: Callable[[str, str], Awaitable[object]], limit: int = 20
 ) -> int:
-    """Hand each claimed match to `send` (a Taskiq kick in production)."""
-    claimed = await claim_pending(platform, limit)
+    owner = uuid4().hex
+    claimed = await claim_pending(platform, owner, limit)
+    sent = 0
     for game in claimed:
-        await send(game)
-    return len(claimed)
+        try:
+            await send(game, owner)
+        except Exception as error:
+            logger.warning(
+                "Could not dispatch analysis of %s (%s)", game, type(error).__name__
+            )
+            await transition(platform, "unsent", owner, game)
+        else:
+            sent += 1
+    return sent
 
 
 async def cases(platform: Platform, status: str) -> list[CaseView]:

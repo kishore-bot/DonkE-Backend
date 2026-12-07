@@ -1,194 +1,186 @@
-<div align="center">
+# DonkE Backend
 
-<h1>DonkE Backend</h1>
-<p><strong>Real-time multiplayer and AI coaching for Kazhutha, the Kerala card game.</strong></p>
-<p>Python · FastAPI · Rust / PyO3 · Redis · PostgreSQL / pgvector · Gemini</p>
-<p>
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/api/README.md">API endpoint list</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#showcase">WebSocket demo</a> ·
-  <a href="docs/AI_EVAL.md">AI scorecard</a>
-</p>
+DonkE runs practice games, online tables, seasonal story duels, and coaching for Kazhutha. The Rust engine decides legal moves and resolves each trick. FastAPI exposes the results to the [mobile web client](https://github.com/kishore-bot/DonkE-Frontend/blob/ui-dev/README.md). Start with practice to try the rules locally, or launch the online stack for multiplayer, accounts, and progression.
 
-</div>
+## Start a practice game
 
-## What you can do
-
-| Feature | What the backend provides |
-| --- | --- |
-| **Practice** | Play with one to four bots, choose a difficulty, and request a hint that scores your legal moves. |
-| **Online matches** | Create private rooms or queue for classic and ranked matches. Reconnect to recover missed moves, and review finished matches through participant-only replays. |
-| **Friends and progression** | Invite friends, queue as a party, earn coins and season rewards, and unlock cosmetics. |
-| **Coaching and voice** | Ask the rules coach for cited answers in six languages, review decisions after a match, and request spoken commentary with Gemini text-to-speech. |
-| **Operator console** | Review players, matches, reports, and fair-play cases. Manage seasons, feature flags, and the store from `/admin/`. |
-
-## Quick start
-
-### Practice API
-
-Use CPython 3.14, Rust, and uv. Practice runs in memory and needs no external services or API keys.
+Install uv, Rust, and CPython 3.15. Python 3.14 is also supported.
 
 ```sh
 uv sync --locked
 uv run granian --interface asgi --host 127.0.0.1 --port 8000 app.main:app
 ```
 
-Create a four-seat game and inspect `view.legal_moves` in the response.
+In another terminal:
 
 ```sh
 curl --fail-with-body http://127.0.0.1:8000/api/v1/practice \
-  -H 'Content-Type: application/json' \
-  -d '{"seats": 4}'
+  -H 'Content-Type: application/json' -d '{"seats":4}'
 ```
 
-Send the returned `access_token` as a Bearer token to read the game, request a hint, or play. To play, use a legal card, `view.version` as `expected_version`, and a new UUID as `request_id`. An identical retry returns the recorded response. See the [practice endpoints](docs/api/README.md#practice).
+Use the returned `access_token` as a Bearer token for that practice session. Choose a card from `view.legal_moves` and submit it with `expected_version=view.version` and a new UUID in `request_id`. Reuse the same ID and payload after a lost response. Practice sessions live in one server process, expire after an hour by default, and reset on restart.
 
-Run practice with one server worker. Sessions expire after an hour by default and reset on restart. For runtime-only installs, use `uv pip install -r requirements.txt` with the environment active. The file comes from `uv.lock` and includes the local PyO3 package.
+## Start the online stack
 
-### Online stack with rootless Podman
-
-Install Podman and `podman-compose` inside WSL. Copy [`.env.example`](.env.example) to `.env.dev` and fill in the local credentials. The launcher also accepts `.env`. Keep only values you need to set or override. [`compose.yml`](compose.yml) lists the defaults for the online stack, including matchmaking and turn timers.
-
-When running Python directly, [`Settings`](app/core/config.py) reads process variables and `.env`. Leave all three of `DONKE_POSTGRES_DSN`, `DONKE_REDIS_DSN` and `DONKE_AUTH_SECRET` unset for practice-only mode, or set all three for online mode.
-
-| Variable | When to set it |
-| --- | --- |
-| `DONKE_POSTGRES_PASSWORD` | Required by Compose. Use a URL-safe random value. |
-| `DONKE_AUTH_SECRET` | Required for the online stack. Use a separate random value of at least 32 bytes. |
-| `DONKE_OBJECTS_ACCESS_KEY`, `DONKE_OBJECTS_SECRET_KEY` | Required by Compose. Credentials for the local S3-compatible media store. Use a long random secret. |
-| `DONKE_GOOGLE_CLIENT_ID` | Enables player sign-in with Google. |
-| `DONKE_GEMINI_API_KEY` | Enables Gemini calls for coaching, commentary, embeddings, and voice. |
-| `DONKE_AI_PROVIDER` | AI backend from the registry in [`registry.py`](app/modules/ai/providers/registry.py): `gemini` (default) or `none`. |
-| `DONKE_STORAGE_PROVIDER` | Object storage backend from the registry in [`storage.py`](app/core/storage.py): `s3` (default, any S3-compatible store) or `none`. |
-| `DONKE_DEMO_MODE` | Set to `true` on a dedicated demo database to enable the showcase seed. |
+From the repository root, copy [.env.example](.env.example) to `.env.dev`. Set a URL-safe PostgreSQL password, a separate authentication secret of at least 32 bytes, and access and secret keys for local object storage. Run with Podman and a Compose provider, using WSL on Windows.
 
 ```sh
 bash scripts/podman-dev.sh config
 bash scripts/podman-dev.sh up
 curl --fail http://127.0.0.1:8000/ready
+curl --fail http://127.0.0.1:8000/api/v1/online/health
 ```
 
-The launcher builds the image, waits for PostgreSQL and Redis, runs the Alembic baseline, starts a local test season when the schedule has room, prepares the season media bucket, then starts the API and background workers. PostgreSQL and Redis stay on the internal network. The media store ([RustFS](https://github.com/rustfs/rustfs), S3-compatible) listens on `127.0.0.1:9000` so the browser can load signed media URLs. Compose points the backend at it by default. To use a hosted bucket instead, set the `DONKE_SEASON_MEDIA_*` values and AWS credentials. Use `bash scripts/podman-dev.sh down` to stop the stack and retain its data volumes.
+The launcher migrates PostgreSQL, prepares object storage, seeds a local season when the schedule permits, and starts the API and workers. The local media endpoint is on port 9000. Use `bash scripts/podman-dev.sh down` to stop services and retain volumes. For a seeded end-to-end demonstration, enable `DONKE_DEMO_MODE=true` on a dedicated demo database and run `bash scripts/podman-dev.sh smoke`. The smoke flow plays a WebSocket match, retries a move, reconnects, and checks the persisted replay.
 
-Voice chat works locally between two browser windows without extra setup. A public server needs a relay: see [Voice chat](docs/APP.md#voice-chat).
-
-In **Play Online**, a new Google account chooses a username and character before matchmaking or private room entry. Existing players keep their name and select a character for the active season. Apply `alembic upgrade head` before deploying the API and matchmaking worker together. Matches already in progress keep their starting season and character assignments.
-
-On an empty schedule, the local fixture starts **Grimoire Awakening** on day 15. The later chapters are open by date and still require their previous chapter clear. Restarts reuse the active season and its saved progress. The fixture uses a free window in the existing schedule and selects **Skybound Voyage** when the neighboring title requires it. To check or seed a season on a running stack after building the image, run `bash scripts/podman-dev.sh season`. Open **Story mode → Season chapters** in the frontend. Normal API startup and deployed season scheduling remain separate from the local launcher.
-
-[Podman Compose documentation](https://docs.podman.io/en/latest/markdown/podman-compose.1.html)
-
-<details>
-<summary>Connect a device on your LAN from WSL</summary>
-
-The online API listens on port `8000` on all WSL interfaces. Use the Windows host's LAN IP from another device, for example `http://192.168.1.10:8000`. Allow inbound TCP port `8000` in Windows Firewall. WSL2 NAT may also need port forwarding or mirrored networking. Keep the development port on your local network.
-
-</details>
-
-<details>
-<summary>Use an existing PostgreSQL and Redis setup</summary>
-
-Set `DONKE_POSTGRES_DSN`, `DONKE_REDIS_DSN`, and `DONKE_AUTH_SECRET` in `.env`. Run `uv run --locked alembic upgrade head`, start Granian as shown above, and run `uv run python -m app.workers.matchmaking` in a separate terminal. See the [online setup guide](docs/ONLINE_FOUNDATION.md) for identity, admin accounts, and storage requirements.
-
-</details>
-
-The baseline creates the full schema and enables pgvector on an empty development database. Repeated upgrades preserve data after the baseline is applied. See the [database setup guide](docs/ONLINE_FOUNDATION.md#database-setup) if your development database already contains DonkE tables.
-
-## API reference
-
-| Reference | What you get |
+| Configuration | Use |
 | --- | --- |
-| **[Endpoint list](docs/api/README.md)** | Every documented HTTP operation grouped by feature, plus the gameplay socket and its messages. |
-| [Swagger UI](http://127.0.0.1:8000/docs) · [ReDoc](http://127.0.0.1:8000/redoc) | Interactive requests and a browsable schema while the API server is running. |
-| [OpenAPI JSON](docs/api/openapi.json) | Version-controlled HTTP contract with request, response, and authentication schemas. |
-| [AsyncAPI JSON](docs/api/asyncapi.json) | Gameplay WebSocket contract with command, acknowledgment, event, and reconnect schemas. |
+| `DONKE_POSTGRES_DSN`, `DONKE_REDIS_DSN`, `DONKE_AUTH_SECRET` | Set all three for direct online execution. Leave all three unset for practice-only mode. Direct Python startup reads process variables and `.env`. |
+| `DONKE_GOOGLE_CLIENT_ID` | Google sign-in. Use the same web client ID on the frontend. |
+| `DONKE_STORAGE_PROVIDER`, `DONKE_SEASON_MEDIA_*` | Select S3-compatible storage and configure browser-reachable signed media URLs. Compose uses local RustFS. |
+| `DONKE_AI_PROVIDER`, `DONKE_GEMINI_API_KEY` | Select Gemini or `none`. Engine scoring and curated fallbacks work without a provider key. |
+| `DONKE_AI_TEXT_DAILY_TOKENS` | Optional estimated UTC-day generation budget. The gateway reserves before calling the provider, reconciles reported usage, and keeps reservations when usage is unknown. Voice and embedding usage have separate counters. |
+| `DONKE_VOICE_CHAT_TURN_URLS`, `DONKE_VOICE_CHAT_TURN_SECRET` | Configure the WebRTC relay for players on different networks. The shared secret signs expiring player credentials. |
 
-The gameplay socket is `WS /api/v1/games/{game_id}/ws`. Use a single-use ticket in a browser or a player Bearer header in a native client. Reconnect with `?after_sequence=<last_applied_sequence>` to replay missed public events and get a private snapshot for the player's seat. [Multiplayer protocol](docs/MULTIPLAYER.md)
+[Runtime settings](app/core/config.py) · [Service definitions](compose.yml) · [Relay configuration](compose.relay.yml)
 
-## Architecture
+## Architecture and source map
 
-[Backend module layout and FastAPI dependency audit](docs/BACKEND_ARCHITECTURE.md)
+| Component | Responsibility |
+| --- | --- |
+| [Rust engine](engine/core/src/game.rs) and [Python bindings](engine/py) | Deal two to five seats, enforce the ace-of-spades opening and follow-suit rule, resolve Strikes and escapes, replay decisions, and score bot moves. |
+| [FastAPI application](app/main.py) | Wire practice, identity, lobby, matches, progression, social, story, AI, and admin routes. Expose liveness at `/healthz` and storage readiness at `/ready`. |
+| [Live match repository](app/modules/matches/repositories/game.lua) | Atomically validate ownership and version, append events, acknowledge commands, and schedule the next deadline in Redis. |
+| [Game worker](app/workers/matchmaking.py) | Poll matchmaking, room starts, turn deadlines, and settlement independently. Online health reports heartbeat age and overdue turn lag. |
+| [Settlement](app/modules/matches/services/settlement.py) | Store the replay, participant receipts, ratings, and rewards in one PostgreSQL transaction. A retry can repair the post-commit analysis handoff. |
+| [Background jobs](app/workers/jobs.py) | Dispatch ranked analysis, expire sessions, exchange medals, and sweep orphaned media. Media cleanup compares one storage page at a time. |
+| [AI gateway](app/modules/ai/services/gateway.py) | Apply call limits, token reservations, timeouts, and fallbacks. Rust supplies coaching evidence. Gemini can select or reword an answer and synthesize recorded commentary. |
+| [Story](app/modules/story) and [progression](app/modules/progression) | Pin season and character choices at admission. An eligible first clear credits rewards once. Store equipment, season tiers, medals, and awakening progress. |
 
-```mermaid
-flowchart LR
-    Client["Game client"] <-->|"REST + WebSocket"| API["FastAPI / Granian"]
-    API -->|"PyO3"| Engine["Rust rules and search"]
-    API -->|"Live state and events"| Redis["Redis"]
-    API -->|"Profiles, replays, and rule search"| Postgres["PostgreSQL / pgvector"]
-    Matches["Matchmaking and turn worker"] --> Engine
-    Matches -->|"Claims and deadlines"| Redis
-    Matches -->|"Results and ratings"| Postgres
-    API -->|"Optional text and embeddings"| Gemini["Gemini"]
-    Voice["Voice worker"] <-->|"Jobs and audio cache"| Redis
-    Voice -->|"Speech synthesis"| Gemini
-    classDef service fill:#134e4a,stroke:#2dd4bf,color:#fff
-    classDef storage fill:#1e3a5f,stroke:#60a5fa,color:#fff
-    class API,Engine,Matches,Voice service
-    class Redis,Postgres storage
-```
+### API and reconnect behavior
 
-- **Real-time state.** One Redis Lua commit checks the game version and stores the move, acknowledgment, event batch, and next deadline together. Redis Streams let clients fetch events after a known sequence, and sorted sets let workers fetch due turns without scanning active matches.
-- **Game worker.** Independent polls handle matchmaking, room starts, turns and settlement. `/api/v1/online/health` reports heartbeat age and due turn lag. [Worker and storage design](docs/BACKEND_ARCHITECTURE.md#low-level-design)
-- **Durable history.** PostgreSQL settles completed games, rankings, and rewards transactionally. A composite index on `(player_id, finished_at DESC)` supports recent player history and head-to-head lookups over match participants.
-- **Bots and coaching.** Rust runs rules and Monte Carlo move scoring. Post-match coaching replays decisions through the engine. The rules coach blends BM25 with pgvector retrieval when embeddings are configured and cites curated answers. Text and voice requests run outside the turn protocol.
+Browse [Swagger UI](http://127.0.0.1:8000/docs) locally. The versioned [OpenAPI contract](docs/api/openapi.json) describes HTTP operations and schemas. The [AsyncAPI contract](docs/api/asyncapi.json) describes socket commands, acknowledgments, snapshots, and events.
 
-<details>
-<summary>Query performance on 20,000 synthetic matches</summary>
+Connect to `/api/v1/games/{game_id}/ws` with a single-use browser ticket or a player Bearer header in a native client. On reconnect, send `after_sequence` with the last applied sequence to recover missed events and the seat's private snapshot. Player voice uses WebRTC. The API handles membership and signaling.
 
-| PostgreSQL query | Replay JSONB scan | Indexed participant lookup |
-| --- | ---: | ---: |
-| Head-to-head, latest 200 shared matches | 76.7 ms | 2.04 ms |
-| Admin history, latest 10 matches | 73.5 ms | 0.053 ms |
+### Operator workflows
 
-Values are median database execution times from 20 warm runs per query on local PostgreSQL 18.7. The before and after queries returned the same ordered match IDs. [Participant index](app/modules/matches/models/match_player.py)
-
-</details>
-
-## Showcase
-
-With `DONKE_DEMO_MODE=true` on a dedicated demo database, start the online stack and run:
-
-```sh
-bash scripts/podman-dev.sh smoke
-```
-
-The demo seeds two players, plays a real WebSocket match, retries the opening move, reconnects a player who missed an event, and verifies the committed replay. [Showcase walkthrough](docs/SHOWCASE.md)
+- **Database migrations.** For an empty PostgreSQL database with pgvector available, run `uv run --locked alembic upgrade head`. Check drift with `uv run --locked alembic check`. Verify the schema and revision history before baselining an existing database.
+- **Administration.** Create the first operator using `bash scripts/podman-dev.sh exec app python -m app.cli create-admin --username your-name --role admin`. Open `/admin/` to manage accounts, flags, season schedules, grants, and fair-play cases. A moderator reviews engine signals before taking action.
+- **Season releases.** Prepare the pack and chapter objectives, review both caption locales, then upload and preview the rig and voice recordings. A published rig needs the named Idle, Strike, Victory, and Transform clips. Publish approved caption pairs before recordings. Verify signed playback, locale fallback, and a chapter clear from the player client.
+- **Fair-play recovery.** Terminal failures are recorded by match UUID in `<redis_prefix>:ai:analysis:pending:failed`. Permanent replay errors go there immediately. Execution failures or expired claims stop after four attempts. Resolve the recorded cause, then run `python -m app.cli replay-analysis <match-uuid>` with the worker's settings.
+- **Tool integration.** The [MCP server](app/modules/ai/mcp_server.py) exposes public rules and season tools. Private stdio replay reads require a player token and check ownership per request. The optional [A2A reviewer](app/services/localization_review.py) checks bilingual editorial drafts. Install with `uv sync --locked --extra a2a` and use the [editor CLI](scripts/review_cues.py) to submit batches or retrieve task results.
 
 ## Verification
 
-| Offline fixture group | Passing |
-| --- | ---: |
-| Rule source selection and abstention | 12 / 12 |
-| Commentary facts across six languages | 6 / 6 |
-| Native game completion and 52-card conservation | 16 / 16 |
-
-[Evaluation fixtures and results](docs/AI_EVAL.md) · [CI workflow](.github/workflows/ci.yml)
-
-<details>
-<summary>Run verification locally</summary>
-
 ```sh
-cargo test --locked --manifest-path engine/Cargo.toml
-cargo clippy --locked --workspace --all-targets --manifest-path engine/Cargo.toml -- -D warnings
+uv sync --locked --extra a2a
+uv run --locked --extra a2a pytest -q
 uv run ruff check .
-uv run pyright
+uv run --extra a2a pyright
+cargo test --locked --manifest-path engine/Cargo.toml
 uv run python -m scripts.export_openapi --check
 uv run python -m scripts.export_asyncapi --check
 uv run python -m scripts.evaluate --check
-uv run pytest -q
 ```
 
-Initialize a disposable PostgreSQL database with `uv run --locked alembic upgrade head`, then point `TEST_POSTGRES_DSN` and `TEST_REDIS_DSN` at the test stores. CI verifies the migration round trip, schema drift, and the Podman smoke flow.
+For integration tests, migrate a disposable PostgreSQL database and set `TEST_POSTGRES_DSN` and `TEST_REDIS_DSN` to isolated test stores. The [CI workflow](.github/workflows/ci.yml) verifies both Python versions, the native engine, contract drift, migrations, and the Podman smoke flow. Use Python 3.15 to regenerate the canonical HTTP contract.
+
+<details>
+<summary>Offline evaluation fixtures and results</summary>
+
+<!-- scorecard:start -->
+# Offline evaluation scorecard
+
+Run `uv run python -m scripts.evaluate --check` to reproduce this report. The fixtures cover curated rules, deterministic native deals, localized commentary facts and seasonal progression. Run `uv run python -m scripts.evaluate --trace` for the public data from a seeded story duel.
+
+| Evaluation | Passed | Total |
+| --- | ---: | ---: |
+| Coach source selection and abstention | 12 | 12 |
+| Strike commentary facts | 6 | 6 |
+| Native game completion and card conservation | 16 | 16 |
+| Awakening and grace period | 6 | 6 |
+| English and Japanese scene fallbacks | 6 | 6 |
+| Seeded story trace | 3 | 3 |
+
+## Coach source selection and abstention
+
+| Fixture | Expected | Actual |
+| --- | --- | --- |
+| Which card opens the first trick? | opening | opening |
+| Do we deal the whole deck? | opening | opening |
+| മലയാളത്തിൽ ഏസ് തുടക്കം? | opening | opening |
+| Must I follow the led suit? | follow_suit | follow_suit |
+| What is Vettu? | vettu | vettu |
+| വെട്ട് എടുക്കുക? | vettu | vettu |
+| What happens to a clean trick? | clean | clean |
+| How do I escape with an empty hand? | escape | escape |
+| അവസാനത്തെ കഴുത ആരാണ്? | escape | escape |
+| How many seconds does a turn take? | timeout | timeout |
+| What is the capital of Norway? | no match | no match |
+| Recommend an avocado recipe | no match | no match |
+
+## Strike commentary facts
+
+| Fixture | Expected | Actual |
+| --- | --- | --- |
+| ml | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
+| ta | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
+| hi | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
+| kn | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
+| te | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
+| en | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
+
+## Native game completion and card conservation
+
+| Fixture | Expected | Actual |
+| --- | --- | --- |
+| 2 seats, seed 119 | finished | finished |
+| 2 seats, seed 2026 | finished | finished |
+| 2 seats, seed 8128 | finished | finished |
+| 2 seats, seed 65537 | finished | finished |
+| 3 seats, seed 119 | finished | finished |
+| 3 seats, seed 2026 | finished | finished |
+| 3 seats, seed 8128 | finished | finished |
+| 3 seats, seed 65537 | finished | finished |
+| 4 seats, seed 119 | finished | finished |
+| 4 seats, seed 2026 | finished | finished |
+| 4 seats, seed 8128 | finished | finished |
+| 4 seats, seed 65537 | finished | finished |
+| 5 seats, seed 119 | finished | finished |
+| 5 seats, seed 2026 | finished | finished |
+| 5 seats, seed 8128 | finished | finished |
+| 5 seats, seed 65537 | finished | finished |
+
+## Awakening and grace period
+
+| Fixture | Expected | Actual |
+| --- | --- | --- |
+| No choice during season | ready | ready |
+| Needs points during season | ready | ready |
+| Needs points at close | blocked | blocked |
+| Claim at close | ready | ready |
+| Claim on last grace day | ready | ready |
+| Claim at grace deadline | blocked | blocked |
+
+## English and Japanese scene fallbacks
+
+| Fixture | Expected | Actual |
+| --- | --- | --- |
+| strike · en | valid | valid |
+| strike · ja | valid | valid |
+| victory · en | valid | valid |
+| victory · ja | valid | valid |
+| transform · en | valid | valid |
+| transform · ja | valid | valid |
+
+## Seeded story trace
+
+| Fixture | Expected | Actual |
+| --- | --- | --- |
+| First clear | escaped | escaped |
+| Public Strike call | landed | landed |
+| Recorded rival evidence | rival-first-choice | rival-first-choice |
+<!-- scorecard:end -->
 
 </details>
-
-## Product and operations guides
-
-[Game and seasons](docs/GAME.md) · [AI and evaluation](docs/AI.md) · [Mobile web app](docs/APP.md) · [Admin operations](docs/ADMIN.md)
-
-## Engineering notes
-
-[Online setup](docs/ONLINE_FOUNDATION.md) · [Multiplayer protocol](docs/MULTIPLAYER.md) · [Season release walkthrough](docs/SEASON_RELEASE.md)
-
-`dev-deploy` is the integration branch.

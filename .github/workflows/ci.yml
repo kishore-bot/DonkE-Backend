@@ -8,6 +8,11 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.14", "3.15"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -27,7 +32,7 @@ jobs:
           uv run ruff check .
           uv run ruff format --check app migrations scripts tests typings
           uv run --extra a2a pyright
-          uv run python -m scripts.export_openapi --check
+          if [ "${{ matrix.python }}" = "3.15" ]; then uv run python -m scripts.export_openapi --check; fi
           uv run python -m scripts.export_asyncapi --check
           uv run python -m scripts.evaluate --check
           cargo fmt --all --manifest-path engine/Cargo.toml -- --check

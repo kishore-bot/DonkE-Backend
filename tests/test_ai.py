@@ -380,3 +380,29 @@ def test_timeout_rule_states_the_default_turn_length():
     rule = next(rule for rule in RULES if rule.source == "timeout")
     for language in ("en", "ml", "ta", "hi", "kn", "te"):
         assert seconds in rule.answer(language), language
+
+
+def test_generation_quota_and_fallback_counter_retention(settings):
+    async def check():
+        limited = settings.model_copy(update={"ai_text_daily_tokens": 500})
+        async with open_platform(limited) as platform:
+            from unittest.mock import AsyncMock
+            from app.modules.ai.dto.provider import Written
+
+            provider = AsyncMock()
+            provider.write.return_value = Written("short", 17)
+            gateway = Gateway(platform, provider)
+            results = await asyncio.gather(
+                *(gateway.write("draft", "small") for _ in range(8))
+            )
+            usage = await gateway.usage()
+            accepted = sum(result is not None for result in results)
+            assert 0 < accepted < 8
+            assert usage["generation_budget_tokens"] == 17 * accepted
+            assert usage["draft_tokens"] == 17 * accepted
+            key = gateway.usage_key()
+            await platform.redis.delete(key)
+            await gateway.count(key, "offline_template")
+            assert 0 < await platform.redis.ttl(key) <= 172800
+
+    asyncio.run(check())

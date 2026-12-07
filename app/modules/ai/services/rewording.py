@@ -16,23 +16,20 @@ async def reword(
 ) -> tuple[str, Source]:
     """Return Gemini's rewording of `fact` if it passes validation, else `fact`."""
     prompt = PROMPTS[prompt_id]
-    redis = gateway.platform.redis
     usage = gateway.usage_key()
     if gateway.provider is None:
-        await redis.hincrby(usage, f"{prompt_id}_template", 1)
+        await gateway.count(usage, f"{prompt_id}_template", 1)
         return fact, "template"
     text = prompt.text.format(
         language=LANGUAGE_NAMES[language], words=words, fact=fact, **values
     )
-    written = await gateway.call(
-        prompt_id, lambda provider: provider.write(prompt_id, text)
-    )
-    await redis.hincrby(usage, f"prompt:{prompt.label}", 1)
+    written = await gateway.write(prompt_id, text)
+    await gateway.count(usage, f"prompt:{prompt.label}", 1)
     candidate = written.text.strip().strip('"') if written else ""
     if written and accepted(candidate, fact, language, words, keep):
-        await redis.hincrby(usage, f"{prompt_id}_ai", 1)
+        await gateway.count(usage, f"{prompt_id}_ai", 1)
         return candidate, "gemini"
     if written:
-        await redis.hincrby(usage, f"{prompt_id}_invalid", 1)
-    await redis.hincrby(usage, f"{prompt_id}_template", 1)
+        await gateway.count(usage, f"{prompt_id}_invalid", 1)
+    await gateway.count(usage, f"{prompt_id}_template", 1)
     return fact, "template"

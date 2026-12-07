@@ -6,7 +6,7 @@ backend from the registry. To add one, implement `ObjectStore` and call
 `register_storage("name", factory)` before the platform opens.
 """
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from typing import Protocol
 
@@ -21,7 +21,9 @@ class ObjectStore(Protocol):
         """Delete keys and return those that could not be deleted."""
         ...
 
-    async def keys_before(self, prefix: str, before: datetime) -> list[str]:
+    def key_pages_before(
+        self, prefix: str, before: datetime
+    ) -> AsyncIterator[list[str]]:
         """Keys under `prefix` last modified before `before`."""
         ...
 

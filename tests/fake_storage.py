@@ -1,5 +1,6 @@
 """In-memory `ObjectStore` for tests, injected through create_app or open_platform."""
 
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 
@@ -21,8 +22,10 @@ class MemoryStore:
                 self.objects.pop(key, None)
         return [key for key in keys if key in self.failing]
 
-    async def keys_before(self, prefix: str, before: datetime) -> list[str]:
-        return [
+    async def key_pages_before(
+        self, prefix: str, before: datetime
+    ) -> AsyncIterator[list[str]]:
+        yield [
             key
             for key, (_, _, modified) in self.objects.items()
             if key.startswith(prefix) and modified < before

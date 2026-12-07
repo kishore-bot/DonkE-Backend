@@ -251,7 +251,7 @@ async function ai({ refresh }) {
   const usage = Object.entries(await api.get("/admin/ai/usage")).sort(([a], [b]) => a.localeCompare(b));
   const reindex = () => act("Re-embed the rules for RAG", [], (v) => api.post("/admin/ai/reindex", v), refresh, "Rules re-indexed");
   return h("div", {}, header("AI", h("button", { onclick: reindex }, "Re-index rules")),
-    h("p", { class: "muted" }, "Counters for today: calls, failures, tokens, Gemini vs template wording, rejected outputs and prompt versions."),
+    h("p", { class: "muted" }, "UTC-day usage includes text-generation tokens, embedding vectors, and generated audio bytes. The generation budget includes reservations whose final usage is unknown."),
     h("div", { class: "card" }, table([
       { label: "Counter", render: ([key]) => h("code", {}, key) },
       { label: "Today", num: true, render: ([, value]) => value },

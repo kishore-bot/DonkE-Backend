@@ -17,6 +17,12 @@ logger = logging.getLogger(__name__)
 RESERVE = """
 if tonumber(redis.call('GET', KEYS[2]) or '0') >= 3 then return 0 end
 if tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0') >= tonumber(ARGV[2]) then return 0 end
+local estimate, cap = tonumber(ARGV[4]), tonumber(ARGV[5])
+if estimate > 0 then
+    local used = tonumber(redis.call('HGET', KEYS[1], 'generation_budget_tokens') or '0')
+    if cap > 0 and used + estimate > cap then return 0 end
+    redis.call('HINCRBY', KEYS[1], 'generation_budget_tokens', estimate)
+end
 redis.call('HINCRBY', KEYS[1], ARGV[1], 1)
 redis.call('HINCRBY', KEYS[1], ARGV[3], 1)
 redis.call('EXPIRE', KEYS[1], 172800)
@@ -54,6 +60,12 @@ class Gateway:
     def usage_key(self) -> str:
         return self.key(f"usage:{datetime.now(UTC).date()}")
 
+    async def count(self, usage: str, field: str, amount: int = 1) -> None:
+        async with self.platform.redis.pipeline(transaction=True) as pipe:
+            pipe.hincrby(usage, field, amount)
+            pipe.expire(usage, 172800)
+            await pipe.execute()
+
     async def usage(self) -> dict[str, int]:
         raw = await self.platform.redis.hgetall(self.usage_key())
         return {name: int(total) for name, total in cast("dict[str, str]", raw).items()}
@@ -64,6 +76,7 @@ class Gateway:
         operation: Callable[[AIProvider], Awaitable[T]],
         *,
         voice: bool = False,
+        generation_estimate: int = 0,
     ) -> T | None:
         provider = self.provider
         if provider is None:
@@ -85,6 +98,8 @@ class Gateway:
             f"{bucket}_calls",
             budget,
             f"{feature}_calls",
+            generation_estimate,
+            self.platform.settings.ai_text_daily_tokens or 0,
         )
         if not allowed:
             return None
@@ -93,21 +108,43 @@ class Gateway:
                 result = await operation(provider)
         except Exception as error:
             logger.info("AI %s request failed (%s)", feature, type(error).__name__)
-            await redis.hincrby(usage, f"{feature}_failures", 1)
+            await self.count(usage, f"{feature}_failures")
             await redis.execute_command("EVAL", FAILURE, 1, breaker)
             return None
         await redis.delete(breaker)
         if isinstance(result, Selected | Written):
-            await redis.hincrby(usage, f"{feature}_tokens", max(0, result.tokens))
+            actual = max(0, result.tokens)
+            async with redis.pipeline(transaction=True) as pipe:
+                pipe.hincrby(usage, f"{feature}_tokens", actual)
+                if actual and generation_estimate:
+                    pipe.hincrby(
+                        usage, "generation_budget_tokens", actual - generation_estimate
+                    )
+                pipe.expire(usage, 172800)
+                await pipe.execute()
+        elif voice and isinstance(result, bytes):
+            await self.count(usage, "voice_audio_bytes", len(result))
         return result
 
+    async def write(self, task: str, prompt: str) -> Written | None:
+        # Reserve prompt bytes plus output and provider instruction overhead.
+        return await self.call(
+            task,
+            lambda provider: provider.write(task, prompt),
+            generation_estimate=len(prompt.encode()) + 200 + 256,
+        )
+
     async def select(self, task: str, prompt: str, allowed: set[str]) -> str | None:
-        result = await self.call(task, lambda provider: provider.select(task, prompt))
+        result = await self.call(
+            task,
+            lambda provider: provider.select(task, prompt),
+            generation_estimate=len(prompt.encode()) + 120 + 256,
+        )
         if result is None:
             return None
         if result.key in allowed:
             return result.key
-        await self.platform.redis.hincrby(self.usage_key(), f"{task}_invalid", 1)
+        await self.count(self.usage_key(), f"{task}_invalid")
         return None
 
     async def embeddings(
@@ -127,7 +164,8 @@ class Gateway:
             )
         ):
             return None
-        await self.platform.redis.hincrby(self.usage_key(), f"{feature}_successes", 1)
+        await self.count(self.usage_key(), f"{feature}_successes")
+        await self.count(self.usage_key(), "embedding_vectors", len(response))
         return response
 
 
