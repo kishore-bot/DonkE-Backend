@@ -81,6 +81,16 @@ async def socket_loop(
         async with platform.sessions() as db:
             if isinstance(command, SocketEmote):
                 await limit(platform, "emote", str(player_id), 6, 10)
+                if (
+                    command.emote.startswith("signature:")
+                    and command.emote
+                    != f"signature:{state.seats[seat].character_id}:emote"
+                ):
+                    raise AppError(
+                        422,
+                        "character_mismatch",
+                        "Use the signature emote for your seated character.",
+                    )
                 value = await allowed_emote(db, player_id, command.emote)
                 await feed.post_feed(platform, game_id, seat, "emote", value)
             else:

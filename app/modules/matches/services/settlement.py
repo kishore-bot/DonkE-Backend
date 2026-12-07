@@ -16,6 +16,7 @@ from app.modules.matches.services.results import participant_receipt
 from app.modules.progression.models.season import Season
 from app.modules.progression.services.analytics import match_analytics
 from app.modules.progression.services.match_rewards import on_match
+from app.modules.progression.services.medals import record_game
 from app.modules.progression.services.seasons import active_season, lock_season_schedule
 
 
@@ -71,6 +72,19 @@ async def record(db: AsyncSession, replay: MatchReplay, completed: datetime) -> 
     for seat in analytics.seats:
         if seat.player_id is None:
             continue
+        if seat.player_id in rewards and replay.outcome.get("reason") in {
+            "donkey",
+            "all_safe",
+            "time_limit",
+        }:
+            await record_game(
+                db,
+                season,
+                seat.player_id,
+                replay.id,
+                replay.seats[seat.seat].character_id,
+                completed,
+            )
         award = rewards.get(seat.player_id, MatchRewards())
         award.mmr_delta = changes.get(seat.player_id, 0)
         receipt = participant_receipt(

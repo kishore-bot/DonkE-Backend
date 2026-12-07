@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.modules.progression.controllers import (
+    medals,
     operations,
     profile,
     rewards,
@@ -14,3 +15,4 @@ router.include_router(seasons.router)
 router.include_router(rewards.router)
 router.include_router(profile.router)
 router.include_router(operations.router)
+router.include_router(medals.router)

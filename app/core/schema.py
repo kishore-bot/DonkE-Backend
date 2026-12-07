@@ -23,6 +23,11 @@ from app.modules.matches.models.match_record import MatchRecord
 from app.modules.progression.models.achievement import Achievement
 from app.modules.progression.models.coin_ledger import CoinLedger
 from app.modules.progression.models.cosmetic import Cosmetic
+from app.modules.progression.models.medals import (
+    CampaignJournal,
+    MedalAccount,
+    MedalEntry,
+)
 from app.modules.progression.models.player_skill import PlayerSkill
 from app.modules.progression.models.player_stats import PlayerStats
 from app.modules.progression.models.season import Season
@@ -73,6 +78,9 @@ MAPPED_MODELS = (
     PlayerStats,
     Achievement,
     PlayerSkill,
+    CampaignJournal,
+    MedalAccount,
+    MedalEntry,
     SeasonDay,
     SeasonEmote,
     MatchAnalysis,

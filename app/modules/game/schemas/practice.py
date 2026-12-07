@@ -5,11 +5,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.game.schemas.cards import Card
 from app.modules.game.schemas.views import GameUpdate
+from app.modules.progression.schemas.arcs import ArcChoice
 
 
 class PracticeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    arc: ArcChoice | None = None
     seats: int = Field(default=4, ge=2, le=5, strict=True)
     level: Literal["easy", "medium", "hard"] = "medium"
 

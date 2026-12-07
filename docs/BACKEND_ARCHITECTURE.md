@@ -78,3 +78,11 @@ The import-graph test rejects direct and transitive cycles between application m
 | Health | `/healthz` checks the API process and `/ready` checks configured storage and schema. `/api/v1/online/health` also requires a turn scheduler heartbeat less than 10 seconds old. The response includes the oldest currently due turn lag, which can reveal a backlog even while the scheduler responds. |
 
 Online rooms, active matches and pending settlements depend on Redis persistence and its no-eviction policy. PostgreSQL retains settled history after Redis data loss. Taskiq analysis uses retryable delivery and a five-minute lease, so a job that exceeds the lease may be delivered again. [Online storage guide](ONLINE_FOUNDATION.md) · [Multiplayer guide](MULTIPLAYER.md)
+
+### Medal events
+
+The seasonal medal track uses the packed season calendar. Each authenticated player's completed game earns one point and one medal. Every third point earns two extra medals. A bought character charm adds one medal for subsequent completions as that hero during its season. Guests can play without an account. Medal income, spending and inventory are account-owned. A coin purse is redeemable once per season, signature emotes persist across seasons, and charms last for their event.
+
+The match settlement, persistent story command, and authenticated practice final move call the same credit service. Admission fixes the event and game identity. A player wallet lock serializes credit and spend, with a unique ledger entry per player, season and reference. A balance row permits constant-time point and medal reads. Item price and eligibility are server-owned. The shop permits redemption for three days after earning ends. Clients submit an offer identifier, and repeated requests return existing ownership. The match socket checks the sending seat before displaying a hero-exclusive emote.
+
+After the three-day grace period, the background worker converts remaining medals to coins at one coin per medal. Each conversion uses the point total as a settlement revision so a late game can be reconciled without duplicating the first exchange.
