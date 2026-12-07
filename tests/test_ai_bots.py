@@ -184,15 +184,15 @@ def test_rival_record_fair_play_cases_and_background_analysis(settings):
                 assert await persist(platform, replay)
                 key = pending_analysis_key(platform)
                 assert await platform.redis.zscore(key, str(replay.id)) is not None
-                sent: list[str] = []
+                sent: list[tuple[str, str]] = []
 
-                async def send(game: str) -> None:
-                    sent.append(game)
+                async def send(game: str, owner: str) -> None:
+                    sent.append((game, owner))
 
                 assert await drain(platform, send) == 1
-                assert sent == [str(replay.id)]
+                assert [game for game, _ in sent] == [str(replay.id)]
                 assert await drain(platform, send) == 0  # leased: not sent twice
-                await run_analysis(platform, sent[0])
+                await run_analysis(platform, *sent[0])
                 assert await platform.redis.zscore(key, str(replay.id)) is None
                 async with platform.sessions() as db:
                     rival = await db.get(PlayerRival, player)
@@ -250,13 +250,13 @@ def test_rival_record_fair_play_cases_and_background_analysis(settings):
         assert set(lines["personas"]) == {"thug", "professor", "aunty"}
 
 
-def test_taskiq_jobs_are_registered_with_retries_and_schedules():
+def test_taskiq_jobs_use_queue_owned_retries_and_registered_schedules():
     from app.workers import jobs
 
     analyse = jobs.broker.find_task("donke.analyse_match")
     drain_task = jobs.broker.find_task("donke.drain_analysis")
     prune = jobs.broker.find_task("donke.prune_sessions")
-    assert analyse is not None and analyse.labels["retry_on_error"] is True
+    assert analyse is not None and not analyse.labels.get("retry_on_error", False)
     assert drain_task is not None and drain_task.labels["schedule"] == [
         {"cron": "* * * * *"}
     ]

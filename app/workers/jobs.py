@@ -2,7 +2,7 @@
 
 Game-critical loops (matchmaking, turn deadlines, settlement) stay in the
 custom Redis worker, where every step is fenced. Everything that may run a
-little later lives here, as named tasks with retries and a schedule:
+little later lives here, as named tasks. The analysis queue owns its retry budget.
 
     taskiq worker app.workers.jobs:broker          # runs tasks
     taskiq scheduler app.workers.jobs:scheduler    # kicks scheduled tasks
@@ -19,7 +19,6 @@ from taskiq import (
     AsyncBroker,
     Context,
     InMemoryBroker,
-    SimpleRetryMiddleware,
     TaskiqDepends,
     TaskiqEvents,
     TaskiqScheduler,
@@ -46,7 +45,7 @@ def make_broker(config: Settings) -> AsyncBroker:
         queue_name=f"{prefix}:taskiq:jobs",
         consumer_group_name=f"{prefix}:taskiq:workers",
         maxlen=10_000,
-    ).with_middlewares(SimpleRetryMiddleware(default_retry_count=3))
+    )
 
 
 broker = make_broker(settings)
@@ -71,10 +70,12 @@ def current_platform(context: Annotated[Context, TaskiqDepends()]) -> Platform:
 PLATFORM = TaskiqDepends(current_platform)
 
 
-@broker.task(task_name="donke.analyse_match", retry_on_error=True, max_retries=3)
-async def analyse_match(game_id: str, platform: Platform = PLATFORM) -> int:
+@broker.task(task_name="donke.analyse_match")
+async def analyse_match(
+    game_id: str, owner: str = "", platform: Platform = PLATFORM
+) -> int:
     """Engine analysis and fair-play review of one settled ranked match."""
-    return await run_analysis(platform, game_id)
+    return await run_analysis(platform, game_id, owner)
 
 
 @broker.task(task_name="donke.drain_analysis", schedule=[{"cron": "* * * * *"}])

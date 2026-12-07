@@ -1,4 +1,6 @@
 import argparse
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from os import environ
 from uuid import UUID
 
@@ -7,7 +9,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.core.platform import open_platform
+from app.core.platform import Platform, open_platform
 from app.core.rate_limit import limit
 from app.modules.ai.helpers.knowledge import RULES, sources
 from app.modules.game.services.story_store import StoryStore
@@ -54,30 +56,28 @@ def awakening_requirements() -> dict:
 
 
 async def read_story_replay_event(
-    attempt_id: UUID, sequence: int, *, player_token: str
+    attempt_id: UUID, sequence: int, *, player_token: str, platform: Platform | None
 ) -> dict:
     if sequence < 1:
         raise ToolError("Replay event sequence must be at least 1.")
-    settings = Settings()
-    if settings.postgres_dsn is None:
+    if platform is None:
         raise ToolError("Story replay requires the online platform.")
-    async with open_platform(settings) as platform:
-        try:
-            actor = await IdentityService(platform).authenticate(player_token)
-            await limit(platform, "mcp_story_event", str(actor.profile.id), 30, 60)
-            store = StoryStore(platform)
-            _, duel = await store.finished(
-                attempt_id, store.token(attempt_id), player=actor.profile.id
-            )
-        except AppError as exc:
-            if exc.status == 404:
-                return {}
-            if exc.code == "invalid_session":
-                raise ToolError(
-                    "Sign in again and restart the stdio server "
-                    "with a fresh player access token."
-                ) from exc
-            raise ToolError(str(exc)) from exc
+    try:
+        actor = await IdentityService(platform).authenticate(player_token)
+        await limit(platform, "mcp_story_event", str(actor.profile.id), 30, 60)
+        store = StoryStore(platform)
+        _, duel = await store.finished(
+            attempt_id, store.token(attempt_id), player=actor.profile.id
+        )
+    except AppError as exc:
+        if exc.status == 404:
+            return {}
+        if exc.code == "invalid_session":
+            raise ToolError(
+                "Sign in again and restart the stdio server "
+                "with a fresh player access token."
+            ) from exc
+        raise ToolError(str(exc)) from exc
     event = at_sequence(duel.journal, sequence)
     return (
         {"event": event.model_dump(exclude_none=True), "summary": replay_summary(event)}
@@ -87,8 +87,26 @@ async def read_story_replay_event(
 
 
 def create_server(*, player_token: str | None = None) -> MCPServer:
+    platform: Platform | None = None
+
+    @asynccontextmanager
+    async def lifespan(_server: MCPServer) -> AsyncIterator[None]:
+        nonlocal platform
+        settings = Settings()
+        if player_token and settings.postgres_dsn is not None:
+            async with open_platform(settings) as opened:
+                platform = opened
+                try:
+                    yield
+                finally:
+                    platform = None
+        else:
+            yield
+
     server = MCPServer(
-        "DonkE Rules", description="Read-only tools for the DonkE Kazhutha rules"
+        "DonkE Rules",
+        description="Read-only tools for the DonkE Kazhutha rules",
+        lifespan=lifespan if player_token else None,
     )
     server.add_tool(search_kazhutha_rules)
     server.add_tool(kazhutha_rule)
@@ -100,7 +118,7 @@ def create_server(*, player_token: str | None = None) -> MCPServer:
         async def story_replay_event(attempt_id: UUID, sequence: int) -> dict:
             """Read one public event from the signed-in player's finished story attempt."""
             return await read_story_replay_event(
-                attempt_id, sequence, player_token=player_token
+                attempt_id, sequence, player_token=player_token, platform=platform
             )
 
     return server

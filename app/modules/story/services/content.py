@@ -36,9 +36,7 @@ async def draft(state: CueState, runtime: Runtime[CueContext]) -> dict[str, str]
         task
         + " Return one family-friendly line under 180 characters. Avoid numbers, card names, links and new gameplay facts."
     )
-    written = await gateway.call(
-        "season_cue", lambda provider: provider.write("season_cue", prompt)
-    )
+    written = await gateway.write("season_cue", prompt)
     candidate = written.text.strip().strip('"') if written else ""
     if valid(candidate, locale):
         return {"text": candidate, "source": "gemini"}

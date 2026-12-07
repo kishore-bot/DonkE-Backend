@@ -32,11 +32,10 @@ async def sweep_media(platform: Platform) -> int:
     storage = platform.storage
     if storage is None:
         return 0
-    keys = await storage.keys_before("seasons/", datetime.now(UTC) - ORPHAN_AGE)
-    orphans = []
-    async with platform.sessions() as db:
-        for start in range(0, len(keys), 500):
-            batch = keys[start : start + 500]
+    deleted = 0
+    cutoff = datetime.now(UTC) - ORPHAN_AGE
+    async for batch in storage.key_pages_before("seasons/", cutoff):
+        async with platform.sessions() as db:
             known = set(
                 await db.scalars(
                     select(SeasonMedia.object_key).where(
@@ -44,8 +43,8 @@ async def sweep_media(platform: Platform) -> int:
                     )
                 )
             )
-            orphans.extend(key for key in batch if key not in known)
-    if not orphans:
-        return 0
-    failed = await storage.delete_many(orphans)
-    return len(orphans) - len(failed)
+        orphans = [key for key in batch if key not in known]
+        if orphans:
+            failed = await storage.delete_many(orphans)
+            deleted += len(orphans) - len(failed)
+    return deleted

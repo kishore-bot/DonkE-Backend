@@ -1,5 +1,6 @@
 """S3-compatible storage: AWS S3, or a self-hosted store such as RustFS."""
 
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
 
@@ -71,19 +72,22 @@ class S3Store:
             failed.extend(error["Key"] for error in result.get("Errors", []))
         return failed
 
-    async def keys_before(self, prefix: str, before: datetime) -> list[str]:
-        return await to_thread.run_sync(self._keys_before, prefix, before)
-
-    def _keys_before(self, prefix: str, before: datetime) -> list[str]:
-        pages = self.client.get_paginator("list_objects_v2").paginate(
-            Bucket=self.bucket, Prefix=prefix
+    async def key_pages_before(
+        self, prefix: str, before: datetime
+    ) -> AsyncIterator[list[str]]:
+        pages = iter(
+            self.client.get_paginator("list_objects_v2").paginate(
+                Bucket=self.bucket, Prefix=prefix
+            )
         )
-        return [
-            item["Key"]
-            for page in pages
-            for item in page.get("Contents", [])
-            if item["LastModified"] < before
-        ]
+        while (page := await to_thread.run_sync(next, pages, None)) is not None:
+            keys = [
+                item["Key"]
+                for item in page.get("Contents", [])
+                if item["LastModified"] < before
+            ]
+            if keys:
+                yield keys
 
     async def url(self, key: str) -> str:
         return await to_thread.run_sync(self._url, key)

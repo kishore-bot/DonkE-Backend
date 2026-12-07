@@ -99,6 +99,7 @@ class Settings(BaseSettings):
         default="", max_length=200, pattern=r"^(https://[A-Za-z0-9.-]+(:\d+)?)?$"
     )
     practice_hint_iterations: int = Field(default=200, ge=10, le=2000)
+    ai_text_daily_tokens: int | None = Field(default=None, gt=0)
     ai_text_daily_calls: int = Field(default=250, ge=0, le=5000)
     ai_voice_daily_calls: int = Field(default=100, ge=0, le=5000)
     voice_concurrency: int = Field(default=2, ge=1, le=8)

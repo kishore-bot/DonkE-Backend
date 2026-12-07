@@ -70,11 +70,37 @@ def test_listing_keeps_only_objects_older_than_the_cutoff(monkeypatch):
     with Stubber(storage.client) as stub:
         stub.add_response(
             "list_objects_v2",
-            {"Contents": contents, "IsTruncated": False},
+            {
+                "Contents": contents,
+                "IsTruncated": True,
+                "NextContinuationToken": "page-two",
+            },
             {"Bucket": "private-donke", "Prefix": "seasons/"},
         )
-        keys = asyncio.run(storage.keys_before("seasons/", cutoff))
-    assert keys == ["seasons/a.glb"]
+
+        stub.add_response(
+            "list_objects_v2",
+            {
+                "Contents": [
+                    {"Key": "seasons/c.glb", "LastModified": cutoff - timedelta(days=1)}
+                ]
+            },
+            {
+                "Bucket": "private-donke",
+                "Prefix": "seasons/",
+                "ContinuationToken": "page-two",
+            },
+        )
+
+        async def collect():
+            return [
+                key
+                async for page in storage.key_pages_before("seasons/", cutoff)
+                for key in page
+            ]
+
+        keys = asyncio.run(collect())
+    assert keys == ["seasons/a.glb", "seasons/c.glb"]
 
 
 def test_batch_delete_reports_the_keys_that_failed(monkeypatch):

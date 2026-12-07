@@ -13,6 +13,8 @@ from app.core.errors import AppError
 from app.main import create_app
 from app.modules.admin.services import flags
 from app.modules.ai.repositories import fair_play_queue
+from app.modules.ai.services import fair_play
+from app.modules.matches.helpers.keys import pending_analysis_key
 from app.modules.matches.repositories import matches as matches_repo
 from app.modules.matches.services import match as match_service
 from app.modules.matches.services.health import (
@@ -175,18 +177,20 @@ def test_online_health_requires_fresh_heartbeat_and_reports_turn_lag():
 def test_fair_play_claim_skips_old_leases_and_recovers_expired_claim():
     async def check():
         async with redis_platform() as platform:
-            key = fair_play_queue.pending_key(platform)
+            key = pending_analysis_key(platform)
             await platform.redis.zadd(key, {"old": 1, "first": 2, "second": 3})
             await platform.redis.set(f"{key}:lease:old", "1", ex=300)
             left, right = await asyncio.gather(
-                fair_play_queue.claim_pending(platform, 1),
-                fair_play_queue.claim_pending(platform, 1),
+                fair_play_queue.claim_pending(platform, "scanner", 1),
+                fair_play_queue.claim_pending(platform, "scanner", 1),
             )
             assert sorted(left + right) == ["first", "second"]
-            assert await fair_play_queue.claim_pending(platform, 1) == []
+            assert await fair_play_queue.claim_pending(platform, "scanner", 1) == []
             await platform.redis.delete(f"{key}:lease:first")
             await platform.redis.zadd(key, {"first": 1})
-            assert await fair_play_queue.claim_pending(platform, 1) == ["first"]
+            assert await fair_play_queue.claim_pending(platform, "scanner", 1) == [
+                "first"
+            ]
 
     asyncio.run(check())
 
@@ -223,5 +227,46 @@ def test_slow_flag_cache_fill_cannot_publish_after_invalidation(monkeypatch):
                 await platform.redis.hget(flags.cache_key(platform), "ai_enabled")
                 == "false"
             )
+
+    asyncio.run(check())
+
+
+@pytest.mark.integration
+def test_analysis_dispatch_failure_and_bounded_retry(monkeypatch):
+    async def check():
+        async with redis_platform() as platform:
+            key = pending_analysis_key(platform)
+            games = [str(uuid4()) for _ in range(3)]
+            await platform.redis.zadd(key, {game: i for i, game in enumerate(games)})
+            owners = {}
+
+            async def send(game, owner):
+                owners[game] = owner
+                if game == games[1]:
+                    raise OSError("broker unavailable")
+
+            assert await fair_play.drain(platform, send) == 2
+            assert list(owners) == games
+            middle = games[1]
+            assert await platform.redis.get(f"{key}:lease:{middle}") is None
+            assert int(await platform.redis.hget(f"{key}:attempts", middle)) == 0
+            analyse = AsyncMock(side_effect=ValueError("invalid stored replay"))
+            monkeypatch.setattr(fair_play, "analyse_ranked", analyse)
+            game = games[0]
+            for attempt in range(fair_play_queue.MAX_ATTEMPTS):
+                owner = owners[game] if attempt == 0 else str(uuid4())
+                if attempt:
+                    await platform.redis.zadd(key, {game: 0})
+                    assert await fair_play_queue.claim_pending(platform, owner, 1) == [
+                        game
+                    ]
+                await fair_play.run_analysis(platform, game, owner)
+                await fair_play.run_analysis(platform, game, owner)
+            assert analyse.await_count == fair_play_queue.MAX_ATTEMPTS
+            assert await platform.redis.hget(f"{key}:failed", game) == "ValueError"
+            assert await platform.redis.zscore(key, game) is None
+            assert await fair_play_queue.transition(platform, "replay", "", game)
+            assert not await fair_play_queue.transition(platform, "replay", "", game)
+            assert await platform.redis.zscore(key, game) is not None
 
     asyncio.run(check())

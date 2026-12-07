@@ -244,14 +244,23 @@ def main() -> None:
     if args.stdout:
         print(report, end="")
     else:
-        target = Path(__file__).resolve().parents[1] / "docs/AI_EVAL.md"
+        target = Path(__file__).resolve().parents[1] / "README.md"
+        content = target.read_text(encoding="utf-8")
+        start = "<!-- scorecard:start -->\n"
+        end = "<!-- scorecard:end -->"
+        if content.count(start) != 1 or content.count(end) != 1:
+            parser.exit(1, "Expected one scorecard section in README.md\n")
+        before, _, section = content.partition(start)
+        current, marker, after = section.partition(end)
+        if not marker:
+            parser.exit(1, "Scorecard end marker must follow its start\n")
         if args.check:
-            if not target.exists() or target.read_text(encoding="utf-8") != report:
-                parser.exit(
-                    1, "Run python -m scripts.evaluate to update docs/AI_EVAL.md\n"
-                )
+            if current != report:
+                parser.exit(1, "Run python -m scripts.evaluate to update README.md\n")
         else:
-            target.write_text(report, encoding="utf-8", newline="\n")
+            target.write_text(
+                before + start + report + end + after, encoding="utf-8", newline="\n"
+            )
     failures = [
         item.fixture for checks in groups.values() for item in checks if not item.passed
     ]

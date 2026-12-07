@@ -146,12 +146,17 @@ def test_season_objectives_rival_memory_archives_and_scoped_evidence(
         monkeypatch.setattr(mcp_server, "Settings", lambda: settings)
         attempt_id = UUID(attempt["game_id"])
 
-        def replay(player_token):
-            return asyncio.run(
-                mcp_server.read_story_replay_event(
-                    attempt_id, event["sequence"], player_token=player_token
+        async def read(player_token):
+            async with open_platform(settings) as platform:
+                return await mcp_server.read_story_replay_event(
+                    attempt_id,
+                    event["sequence"],
+                    player_token=player_token,
+                    platform=platform,
                 )
-            )
+
+        def replay(player_token):
+            return asyncio.run(read(player_token))
 
         evidence = replay(player["access_token"])
         assert evidence["event"]["sequence"] == event["sequence"]

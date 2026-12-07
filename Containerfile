@@ -1,7 +1,7 @@
 FROM docker.io/library/rust:1.96-bookworm AS rust
 FROM ghcr.io/astral-sh/uv:0.13.9 AS uv
 
-FROM docker.io/library/python:3.14-slim-bookworm AS build
+FROM docker.io/library/python:3.15-slim-bookworm AS build
 COPY --from=uv /uv /usr/local/bin/uv
 COPY --from=rust /usr/local/rustup /usr/local/rustup
 COPY --from=rust /usr/local/cargo /usr/local/cargo
@@ -12,7 +12,7 @@ COPY pyproject.toml uv.lock .python-version ./
 COPY engine/ engine/
 RUN uv sync --locked --no-dev --no-editable --python /usr/local/bin/python
 
-FROM docker.io/library/python:3.14-slim-bookworm
+FROM docker.io/library/python:3.15-slim-bookworm
 WORKDIR /app
 COPY --from=build /app/.venv .venv
 COPY app/ app/
