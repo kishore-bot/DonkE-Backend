@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
@@ -11,6 +11,7 @@ from app.modules.progression.helpers.catalog import (
     in_window,
     window_end,
 )
+from app.modules.progression.helpers.clock import utc_now
 from app.modules.progression.models.cosmetic import Cosmetic
 from app.modules.progression.models.wallet import Wallet
 from app.modules.progression.repositories.economy import (
@@ -18,7 +19,9 @@ from app.modules.progression.repositories.economy import (
     own,
     wallet_lock,
 )
-from app.modules.progression.schemas.store import CatalogItem
+from app.modules.progression.schemas.store import CatalogItem, DailyLoginReward
+
+DAILY_LOGIN_COINS = 10
 
 EARNED_COSMETICS = {
     "tier": "Season tier",
@@ -59,6 +62,27 @@ class StoreService:
         async with self.platform.sessions() as db:
             value = await db.get(Wallet, player)
             return value.coins if value else 0
+
+    async def claim_daily_login(self, player: UUID) -> DailyLoginReward:
+        async with self.platform.sessions.begin() as db:
+            wallet = await wallet_lock(db, player)
+            now = utc_now()
+            today = now.date()
+            credited = await credit(
+                db,
+                wallet,
+                f"daily-login:{player}:{today.isoformat()}",
+                "daily_login",
+                DAILY_LOGIN_COINS,
+                earned_at=now,
+            )
+            return DailyLoginReward(
+                reward_coins=DAILY_LOGIN_COINS,
+                credited=credited,
+                balance=wallet.coins,
+                server_time=now,
+                resets_at=datetime.combine(today + timedelta(days=1), time.min, UTC),
+            )
 
     async def inventory(self, player: UUID) -> list[str]:
         async with self.platform.sessions() as db:

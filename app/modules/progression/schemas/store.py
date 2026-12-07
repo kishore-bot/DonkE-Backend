@@ -1,10 +1,18 @@
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
 
 class WalletView(BaseModel):
     coins: int
+
+
+class DailyLoginReward(BaseModel):
+    reward_coins: int
+    credited: bool
+    balance: int
+    server_time: datetime
+    resets_at: datetime
 
 
 class CatalogItem(BaseModel):
