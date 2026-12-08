@@ -601,3 +601,58 @@ def test_empty_secrets_are_rejected_or_treated_as_unset():
     )
     with pytest.raises(ValueError):
         Settings(_env_file=None, auth_secret="x" * 32, admin_totp_key="short", **online)
+
+
+def test_a_locked_phone_is_auto_played_without_losing_the_seat(settings, client):
+    config = settings.model_copy(update={"turn_seconds": 45})
+    first, second = [
+        Profile.model_validate(profile(client, sign_in(client))) for _ in range(2)
+    ]
+
+    async def time_out(matches, game_id):
+        state = await matches.load(game_id, first.id)
+        state.deadline_ms = await matches.repo.now_ms() - 1
+        await matches.platform.redis.set(
+            matches.repo.game_key("state", game_id), state.model_dump_json()
+        )
+        await matches.on_deadline(game_id)
+        return await matches.load(game_id, first.id)
+
+    async def scenario():
+        async with open_platform(config) as platform:
+            lobby = LobbyService(LobbyRepository(platform.redis, config))
+            matches = MatchService(platform)
+            room = await lobby.create_room(first, 2)
+            await lobby.room("join_room", second, room.id)
+            await lobby.room("ready", first, room.id, ready=True)
+            await lobby.room("ready", second, room.id, ready=True)
+            room_key = f"{config.redis_prefix}:lobby:room:{room.id}"
+            lobby_state = json.loads(await platform.redis.get(room_key))
+            lobby_state["ready_locks_at_ms"] = lobby_state["start_at_ms"] = (
+                await matches.repo.now_ms() - 1
+            )
+            await platform.redis.set(room_key, json.dumps(lobby_state))
+            game_id = await matches.start(room.id)
+            for profile_ in (first, second):
+                await matches.repo.connect(
+                    game_id, profile_.id, "owner-" + str(profile_.id)
+                )
+                # Both phones lock: their connection leases lapse.
+                await platform.redis.delete(
+                    matches.repo.game_key("connection", f"{game_id}:{profile_.id}")
+                )
+            for _ in range(4):
+                state = await time_out(matches, game_id)
+            assert all(
+                not seat.bot and seat.consecutive_timeouts == 0 for seat in state.seats
+            )
+            # Gone for longer than the grace: timeouts count again.
+            for profile_ in (first, second):
+                await platform.redis.set(
+                    matches.repo.game_key("seen", f"{game_id}:{profile_.id}"), 0
+                )
+            for _ in range(6):
+                state = await time_out(matches, game_id)
+            assert any(seat.forfeited for seat in state.seats)
+
+    asyncio.run(scenario())

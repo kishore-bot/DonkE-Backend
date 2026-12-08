@@ -86,7 +86,9 @@ class Gemini:
             (reply.text or "").strip(), (usage.total_token_count or 0) if usage else 0
         )
 
-    async def render(self, text: str, voice: str) -> bytes:
+    async def render(
+        self, text: str, voice: str, style: str = "Warm, clear and friendly"
+    ) -> bytes:
         response = await self.client.aio.interactions.create(
             model=self.settings.gemini_voice_model,
             input=[
@@ -99,7 +101,7 @@ class Gemini:
                             "annotations": [
                                 {
                                     "type": "speech_metadata",
-                                    "style": "Warm, clear and friendly",
+                                    "style": style,
                                 }
                             ],
                         }

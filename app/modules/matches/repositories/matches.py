@@ -132,9 +132,22 @@ class MatchRepository:
         await self.execute("release_turn", game_id, owner=owner)
 
     async def connect(self, game_id: UUID, player_id: UUID, owner: str) -> None:
-        await self.redis.set(
-            self.game_key("connection", f"{game_id}:{player_id}"), owner, ex=15
+        seat = f"{game_id}:{player_id}"
+        async with self.redis.pipeline(transaction=True) as pipe:
+            pipe.set(self.game_key("connection", seat), owner, ex=15)
+            pipe.set(self.game_key("seen", seat), await self.now_ms(), ex=3600)
+            await pipe.execute()
+
+    async def away_ms(self, game_id: UUID, player_id: UUID, now_ms: int) -> int | None:
+        """How long the player has been disconnected, or None while connected
+        or when they never connected to this game."""
+        seat = f"{game_id}:{player_id}"
+        connected, seen = await self.redis.mget(
+            self.game_key("connection", seat), self.game_key("seen", seat)
         )
+        if connected is not None or seen is None:
+            return None
+        return max(0, now_ms - int(seen))
 
     async def cached_ack(self, game_id: UUID, command: str) -> dict | None:
         raw = await self.redis.hget(self.game_key("commands", game_id), command)

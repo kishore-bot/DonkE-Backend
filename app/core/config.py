@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     practice_max_sessions: int = Field(default=128, gt=0)
     practice_sessions_per_client: int = Field(default=3, ge=1, le=50)
     practice_creates_per_minute: int = Field(default=10, ge=1, le=600)
+    practice_idle_reclaim_seconds: int = Field(default=120, ge=0, le=3600)
     # Reverse proxies whose X-Forwarded-For header is trusted, as CIDRs.
     # Empty (the default): no proxy, so the direct peer address is the client.
     trusted_proxies: list[str] = Field(default=[])
@@ -74,6 +75,9 @@ class Settings(BaseSettings):
     turn_seconds: float = Field(default=45, gt=0, le=120)
     bot_turn_seconds: float = Field(default=1.5, gt=0, le=5)
     match_minutes: int = Field(default=45, ge=1, le=120)
+    # Turns that time out within this long of a disconnect do not count toward
+    # a bot taking over the seat.
+    match_away_grace_seconds: int = Field(default=180, ge=0, le=900)
     match_archive_seconds: int = Field(default=86400, ge=60, le=604800)
 
     # Which registered backends to use; see app/modules/ai/providers/registry.py and

@@ -45,12 +45,22 @@ class PracticeRepository:
                 429, "rate_limited", "Too many practice matches. Wait a minute"
             )
         creating = self._creating
-        mine = sum(
-            1
-            for session in sessions.values()
+        mine = [
+            (session.touched_at, game_id)
+            for game_id, session in sessions.items()
             if session.client == client and not session.finished
-        )
-        if mine + creating[client] >= settings.practice_sessions_per_client:
+        ]
+        # A left or forgotten match frees its slot after a short idle time, so
+        # players sharing one address (mobile carrier NAT) are not locked out.
+        # O(k log k) for k <= practice_sessions_per_client matches.
+        mine.sort()
+        while (
+            mine
+            and len(mine) + creating[client] >= settings.practice_sessions_per_client
+            and mine[0][0] <= now - settings.practice_idle_reclaim_seconds
+        ):
+            del sessions[mine.pop(0)[1]]
+        if len(mine) + creating[client] >= settings.practice_sessions_per_client:
             raise AppError(
                 429, "practice_limit", "Finish one of your practice matches first"
             )
@@ -104,6 +114,7 @@ class PracticeRepository:
                 game=game,
                 token_digest=sha256(token.encode()).digest(),
                 expires_at=monotonic() + ttl_seconds,
+                touched_at=monotonic(),
                 client=client,
                 story=story,
                 event=event,
@@ -120,4 +131,13 @@ class PracticeRepository:
                 or not compare_digest(session.token_digest, token_digest)
             ):
                 raise AppError(404, "practice_not_found", "Practice match not found")
+            session.touched_at = monotonic()
             return session
+
+    def abandon(self, game_id: UUID, token: str) -> None:
+        """Drop a match its player left. A finished match with a reward still
+        to settle stays until it is settled or expires."""
+        session = self.get(game_id, token)
+        with self._lock:
+            if not session.reward_pending:
+                self._sessions.pop(game_id, None)
