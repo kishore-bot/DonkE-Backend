@@ -76,12 +76,16 @@ class Settings(BaseSettings):
     # Address browsers use for signed reads when it differs from the endpoint
     # the backend reaches, e.g. a local container published on localhost.
     season_media_public_endpoint: HttpUrl | None = None
+    # Bucket location (S3 region or GCS location) used when the bucket is created.
     season_media_region: str | None = None
+    # Google Cloud project for the "gcs" provider. Empty: the credentials' project.
+    gcp_project_id: str | None = None
 
     @field_validator(
         "season_media_endpoint",
         "season_media_public_endpoint",
         "season_media_region",
+        "gcp_project_id",
         mode="before",
     )
     @classmethod
