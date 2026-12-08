@@ -5926,6 +5926,47 @@
         "title": "VoiceJoined",
         "type": "object"
       },
+      "VoiceLinkReport": {
+        "additionalProperties": false,
+        "description": "How one browser-to-browser audio link went, for the server log only.",
+        "properties": {
+          "detail": {
+            "default": "",
+            "maxLength": 200,
+            "pattern": "^[\\w =:/.,-]*$",
+            "title": "Detail",
+            "type": "string"
+          },
+          "session": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "failed",
+              "disconnected",
+              "no_audio"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "to_id": {
+            "format": "uuid",
+            "title": "To Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session",
+          "to_id",
+          "state"
+        ],
+        "title": "VoiceLinkReport",
+        "type": "object"
+      },
       "VoiceLocale": {
         "enum": [
           "en",
@@ -15378,6 +15419,68 @@
           }
         ],
         "summary": "Poll Voice Channel",
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/api/v1/voice-chat/{channel}/report": {
+      "post": {
+        "description": "The browser says how a link to another player went. Logged only.",
+        "operationId": "report_voice_link_api_v1_voice_chat__channel__report_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "pattern": "^(match|friend):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Channel",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceLinkReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Report Voice Link",
         "tags": [
           "Social"
         ]

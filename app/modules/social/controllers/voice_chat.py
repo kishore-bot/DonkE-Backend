@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -20,6 +21,7 @@ from app.modules.social.repositories.safety import (
 )
 from app.modules.social.schemas import voice_chat
 from app.modules.social.schemas.voice_chat import (
+    VoiceLinkReport,
     VoicePeer,
     VoicePoll,
     VoiceSignalPost,
@@ -27,6 +29,9 @@ from app.modules.social.schemas.voice_chat import (
 from app.modules.social.services.room_invites import RoomInviteService
 
 router = APIRouter()
+# Voice audio never reaches the server, so these lines are the only record of
+# why a call did or did not connect. No addresses or credentials are logged.
+logger = logging.getLogger("donke.voice")
 
 Channel = Annotated[str, Path(pattern=rf"^(match|friend):{UUID_TEXT}$")]
 
@@ -111,12 +116,23 @@ async def join_voice_channel(
     await voice_repo.enter(social.platform, stream, joined)
     others, _ = await audible_peers(social, stream, player_id)
     settings = social.platform.settings
+    servers = ice_servers(settings, player_id)
+    # Matches seat strangers, so a configured relay hides their addresses.
+    relay_only = channel.startswith("match:") and relay_configured(settings)
+    logger.info(
+        "voice join channel=%s player=%s session=%s others=%d relay_only=%s turn=%s",
+        channel,
+        player_id,
+        joined.session[:8],
+        len(others),
+        relay_only,
+        any(server.username for server in servers),
+    )
     return voice_chat.VoiceJoined(
         session=joined.session,
         peers=others,
-        ice_servers=ice_servers(settings, player_id),
-        # Matches seat strangers, so a configured relay hides their addresses.
-        relay_only=channel.startswith("match:") and relay_configured(settings),
+        ice_servers=servers,
+        relay_only=relay_only,
     )
 
 
@@ -129,7 +145,13 @@ async def poll_voice_channel(
     await limit(social.platform, "voice_poll", str(player_id), 240, 60)
     try:
         stream = await allowed_stream(social, player, channel)
-    except AppError:
+    except AppError as refused:
+        logger.info(
+            "voice poll refused channel=%s player=%s code=%s",
+            channel,
+            player_id,
+            refused.code,
+        )
         # Muted, blocked or out of the match: others stop connecting at once.
         await voice_repo.remove(
             social.platform, stored_name(channel, player_id), player_id
@@ -174,8 +196,39 @@ async def send_voice_signal(
         await ensure_not_blocked(db, player_id, body.to_id)
     target = await voice_repo.peer(social.platform, stream, body.to_id)
     if target is None or target.session != body.to_session or body.to_id == player_id:
+        logger.info(
+            "voice signal to a gone peer channel=%s player=%s kind=%s",
+            channel,
+            player_id,
+            body.kind,
+        )
         raise AppError(404, "voice_peer_gone", "That player left voice chat")
     await voice_repo.send_signal(social.platform, stream, player_id, body)
+    if body.kind != "candidate":
+        logger.info(
+            "voice %s channel=%s from=%s to=%s",
+            body.kind,
+            channel,
+            player_id,
+            body.to_id,
+        )
+
+
+@router.post("/voice-chat/{channel}/report", status_code=204)
+async def report_voice_link(
+    channel: Channel, body: VoiceLinkReport, player: CurrentPlayer, social: RoomInvites
+) -> None:
+    """The browser says how a link to another player went. Logged only."""
+    player_id = player.profile.id
+    await limit(social.platform, "voice_report", str(player_id), 60, 60)
+    logger.info(
+        "voice link %s channel=%s player=%s to=%s %s",
+        body.state,
+        channel,
+        player_id,
+        body.to_id,
+        body.detail,
+    )
 
 
 @router.delete("/voice-chat/{channel}", status_code=204)
@@ -191,3 +244,4 @@ async def leave_voice_channel(
     current = await voice_repo.peer(social.platform, stream, player_id)
     if current is not None and current.session == session:
         await voice_repo.remove(social.platform, stream, player_id)
+        logger.info("voice leave channel=%s player=%s", channel, player_id)

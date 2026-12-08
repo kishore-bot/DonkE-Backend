@@ -2,6 +2,7 @@
 only keeps who is in a channel and passes their connection messages along."""
 
 import contextlib
+import time
 from collections.abc import Awaitable
 from typing import Any, cast
 from uuid import UUID
@@ -21,6 +22,9 @@ from app.modules.social.schemas.voice_chat import (
 PEER_SECONDS = 12
 SIGNAL_SECONDS = 60
 SIGNAL_KEEP = 200
+# One blocking read stays under the Redis client's 2 s socket timeout
+# (app/core/platform.py); a longer block times out and drops the connection.
+WAIT_STEP_MS = 1500
 
 
 def _peers_key(platform: Platform, channel: str) -> str:
@@ -103,7 +107,16 @@ async def wait_signal(
     stream = _signals_key(platform, channel, player)
     # The caller re-reads the stream regardless, so a transient wait error is fine.
     with contextlib.suppress(RedisError):
-        await platform.redis.xread({stream: after or "$"}, count=1, block=block)
+        cursor = after
+        if cursor is None:
+            # Pin "now" once, so nothing written between two short waits is missed.
+            last = await platform.redis.xrevrange(stream, count=1)
+            cursor = text(last[0][0] or "0-0") if last else "0-0"
+        deadline = time.monotonic() + block / 1000
+        while (left := deadline - time.monotonic()) > 0.05:
+            step = max(50, min(WAIT_STEP_MS, int(left * 1000)))
+            if await platform.redis.xread({stream: cursor}, count=1, block=step):
+                return
 
 
 async def send_signal(
