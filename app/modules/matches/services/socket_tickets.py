@@ -34,8 +34,9 @@ async def redeem(
     origins: list[str],
     same_origin: str,
 ) -> Principal:
-    expected_origin = platform.settings.public_base_url or same_origin
-    if origins != [expected_origin] or PROTOCOL not in protocols:
+    settings = platform.settings
+    allowed = {settings.public_base_url or same_origin, *settings.cors_allowed_origins}
+    if len(origins) != 1 or origins[0] not in allowed or PROTOCOL not in protocols:
         raise unauthorized()
     offered = [item for item in protocols if item.startswith("ticket.")]
     ticket = TICKET_PROTOCOL.fullmatch(offered[0]) if len(offered) == 1 else None

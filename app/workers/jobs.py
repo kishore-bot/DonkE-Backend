@@ -28,12 +28,15 @@ from taskiq.schedule_sources import LabelScheduleSource
 from taskiq_redis import RedisStreamBroker
 
 from app.core.config import Settings
+from app.core.observability import setup
 from app.core.platform import Platform, open_platform
 from app.modules.ai.services.fair_play import drain, run_analysis
 from app.modules.progression.services.medals import exchange_expired
 from app.workers.maintenance import prune_sessions, sweep_media
 
 settings = Settings()
+# The taskiq worker and scheduler import this module first.
+setup(settings)
 
 
 def make_broker(config: Settings) -> AsyncBroker:

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from ipaddress import ip_network
 
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from redis.exceptions import RedisError
@@ -17,6 +18,7 @@ from app.core.errors import (
     handle_app_error,
     handle_validation_error,
 )
+from app.core.observability import setup
 from app.core.platform import open_platform
 from app.core.schema import check_storage_ready
 from app.core.storage import ObjectStore
@@ -62,6 +64,7 @@ def create_app(
 ) -> FastAPI:
     """Builds the app. `ai` and `storage` override the configured backends."""
     config = settings or Settings()
+    setup(config)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -96,6 +99,16 @@ def create_app(
         ip_network(network, strict=False) for network in config.trusted_proxies
     )
     app.state.practice = PracticeService(PracticeRepository(), config)
+    if config.cors_allowed_origins:
+        # Bearer tokens, not cookies: credentials stay off so admin cookies never
+        # travel cross-origin.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=config.cors_allowed_origins,
+            allow_methods=["*"],
+            allow_headers=["*"],
+            max_age=600,
+        )
     app.add_exception_handler(AppError, handle_app_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(SQLAlchemyError, handle_store_error)

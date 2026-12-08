@@ -4,6 +4,7 @@ import logging
 from redis.exceptions import RedisError
 
 from app.core.config import Settings
+from app.core.observability import setup
 from app.core.platform import open_platform
 from app.modules.ai.services.gateway import open_gateway
 from app.modules.ai.services.voice import Voice
@@ -27,5 +28,5 @@ async def run() -> None:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    setup(Settings())
     asyncio.run(run())

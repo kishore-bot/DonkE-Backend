@@ -38,7 +38,9 @@ The launcher migrates PostgreSQL, prepares object storage, seeds a local season 
 | `DONKE_POSTGRES_DSN`, `DONKE_REDIS_DSN`, `DONKE_AUTH_SECRET` | Set all three for direct online execution. Leave all three unset for practice-only mode. Direct Python startup reads process variables and `.env`. |
 | `DONKE_GOOGLE_CLIENT_ID` | Google sign-in. Use the same web client ID on the frontend. |
 | `DONKE_STORAGE_PROVIDER`, `DONKE_SEASON_MEDIA_*`, `DONKE_GCP_PROJECT_ID` | Select `s3` (S3-compatible; Compose uses local RustFS), `gcs` (Google Cloud Storage via Application Default Credentials; the VM service account needs Storage Object Admin on the bucket and Service Account Token Creator on itself to sign URLs) or `none`, and configure browser-reachable signed media URLs. New backends implement `ObjectStore` in `app/core/storage.py`. |
+| `DONKE_CORS_ALLOWED_ORIGINS` | Comma-separated web origins (such as `http://localhost:3000`) allowed to call the API and open match sockets from another site. Cookies are never shared cross-origin; players use bearer tokens. |
 | `DONKE_AI_PROVIDER`, `DONKE_GEMINI_API_KEY` | Select Gemini or `none`. Engine scoring and curated fallbacks work without a provider key. |
+| `DONKE_GEMINI_THINKING_LEVEL`, `DONKE_LOG_LEVEL` | How much Gemini reasons before text answers (`minimal`, `low`, `medium`, `high`; empty keeps the model default; voice and embeddings are unaffected), and the log level for the API and workers. |
 | `DONKE_AI_TEXT_DAILY_TOKENS` | Optional estimated UTC-day generation budget. The gateway reserves before calling the provider, reconciles reported usage, and keeps reservations when usage is unknown. Voice and embedding usage have separate counters. |
 | `DONKE_VOICE_CHAT_TURN_URLS`, `DONKE_VOICE_CHAT_TURN_SECRET` | Configure the WebRTC relay for players on different networks. The shared secret signs expiring player credentials. |
 
