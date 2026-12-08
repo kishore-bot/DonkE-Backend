@@ -18,7 +18,7 @@ curl --fail-with-body http://127.0.0.1:8000/api/v1/practice \
   -H 'Content-Type: application/json' -d '{"seats":4}'
 ```
 
-Use the returned `access_token` as a Bearer token for that practice session. Choose a card from `view.legal_moves` and submit it with `expected_version=view.version` and a new UUID in `request_id`. Reuse the same ID and payload after a lost response. Practice sessions live in one server process, expire after an hour by default, and reset on restart.
+Use the returned `access_token` as a Bearer token for that practice session. Choose a card from `view.legal_moves` and submit it with `expected_version=view.version` and a new UUID in `request_id`. Reuse the same ID and payload after a lost response. Practice sessions live in one server process, expire after an hour by default, and reset on restart. A client resumes a session with `GET /api/v1/practice/{game_id}` and ends it with `DELETE` on the same path. Each client address may hold `DONKE_PRACTICE_SESSIONS_PER_CLIENT` unfinished matches. A match idle for `DONKE_PRACTICE_IDLE_RECLAIM_SECONDS` (120 by default) gives its slot to a new one, so players behind one carrier address are not locked out.
 
 ## Start the online stack
 
@@ -65,6 +65,8 @@ Browse [Swagger UI](http://127.0.0.1:8000/docs) locally. The versioned [OpenAPI 
 
 Connect to `/api/v1/games/{game_id}/ws` with a single-use browser ticket or a player Bearer header in a native client. On reconnect, send `after_sequence` with the last applied sequence to recover missed events and the seat's private snapshot. Player voice uses WebRTC. The API handles membership and signaling.
 
+The socket waits on the match's event stream with a blocking read, so moves reach other players as soon as they are written. When a player's connection drops, their timed-out turns are still played for them, but for `DONKE_MATCH_AWAY_GRACE_SECONDS` (180 by default) they do not count toward a bot taking the seat. A locked phone can reconnect and keep its seat. The `turn_timed_out` event carries `away: true` for these turns.
+
 ### Operator workflows
 
 - **Database migrations.** For an empty PostgreSQL database with pgvector available, run `uv run --locked alembic upgrade head`. Check drift with `uv run --locked alembic check`. Verify the schema and revision history before baselining an existing database.
@@ -72,6 +74,7 @@ Connect to `/api/v1/games/{game_id}/ws` with a single-use browser ticket or a pl
 - **Season releases.** Prepare the pack and chapter objectives, review both caption locales, then upload and preview the rig and voice recordings. A published rig needs the named Idle, Strike, Victory, and Transform clips. Publish approved caption pairs before recordings. Verify signed playback, locale fallback, and a chapter clear from the player client.
 - **Fair-play recovery.** Terminal failures are recorded by match UUID in `<redis_prefix>:ai:analysis:pending:failed`. Permanent replay errors go there immediately. Execution failures or expired claims stop after four attempts. Resolve the recorded cause, then run `python -m app.cli replay-analysis <match-uuid>` with the worker's settings.
 - **Tool integration.** The [MCP server](app/modules/ai/mcp_server.py) exposes public rules and season tools. Private stdio replay reads require a player token and check ownership per request. The optional [A2A reviewer](app/services/localization_review.py) checks bilingual editorial drafts. Install with `uv sync --locked --extra a2a` and use the [editor CLI](scripts/review_cues.py) to submit batches or retrieve task results.
+- **Announcer voice lines.** Table call-outs ship as files so they play instantly and cost nothing per match. Run `uv run python -m scripts.generate_announcer --out ../DonkE-Frontend/public/audio/announcer` with `DONKE_GEMINI_API_KEY` set to render the original lines in [the script](scripts/generate_announcer.py). Then convert them to Opus with ffmpeg, as the frontend README describes.
 
 ## Verification
 

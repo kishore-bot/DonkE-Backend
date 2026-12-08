@@ -142,6 +142,20 @@ async def play(
     return update
 
 
+@router.delete("/{game_id}", status_code=204, responses=AUTH_ERRORS)
+async def leave_practice(
+    game_id: UUID,
+    platform: OptionalPlatform,
+    token: AccessToken,
+    service: Practice,
+) -> Response:
+    """Leave a match: its slot is free for the next one at once. Saved story
+    duels keep their own lifetime and stay resumable."""
+    if for_attempt(platform, game_id, token) is None:
+        service.repository.abandon(game_id, token)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
 async def settle_finished(
     platform: Platform | None,
     session: PracticeSession,

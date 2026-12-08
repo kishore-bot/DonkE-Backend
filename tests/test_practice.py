@@ -164,3 +164,37 @@ def test_health_and_openapi(client):
         {"HTTPBearer": []}
     ]
     assert "PlayerView" in schema["components"]["schemas"]
+
+
+def test_leaving_a_match_frees_its_slot():
+    settings = Settings(practice_sessions_per_client=1)
+    with TestClient(create_app(settings)) as client:
+        _, path, headers = create_game(client)
+        refused = client.post("/api/v1/practice", json={})
+        assert refused.status_code == 429
+        assert client.delete(path).status_code == 401
+        left = client.delete(path, headers=headers)
+        assert left.status_code == 204
+        assert left.headers["cache-control"] == "no-store"
+        assert client.get(path, headers=headers).status_code == 404
+        create_game(client)
+
+
+def test_idle_matches_give_their_slot_to_a_new_one(monkeypatch):
+    from app.modules.game.repositories import practice
+
+    now = 100.0
+    monkeypatch.setattr(practice, "monotonic", lambda: now)
+    settings = Settings(
+        practice_sessions_per_client=1, practice_idle_reclaim_seconds=60
+    )
+    with TestClient(create_app(settings)) as client:
+        _, path, headers = create_game(client)
+        now = 130.0
+        # Still in use: a request keeps the match alive.
+        assert client.get(path, headers=headers).status_code == 200
+        now = 180.0
+        assert client.post("/api/v1/practice", json={}).status_code == 429
+        now = 191.0
+        create_game(client)
+        assert client.get(path, headers=headers).status_code == 404

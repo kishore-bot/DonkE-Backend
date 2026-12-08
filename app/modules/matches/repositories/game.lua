@@ -184,6 +184,9 @@ if operation == 'renew' or operation == 'disconnect' then
     local connection = key('game', 'connection', id .. ':' .. input.player_id)
     if redis.call('GET', connection) ~= input.owner then return fail('connection_replaced') end
     if operation == 'renew' then redis.call('EXPIRE', connection, 15) else redis.call('DEL', connection) end
+    -- When the player was last connected: a short absence (a locked phone)
+    -- does not count its timed-out turns toward a bot takeover.
+    redis.call('SET', key('game', 'seen', id .. ':' .. input.player_id), now, 'EX', 3600)
     return ok()
 end
 

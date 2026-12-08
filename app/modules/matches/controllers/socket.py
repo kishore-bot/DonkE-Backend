@@ -37,6 +37,7 @@ from app.modules.social.repositories.safety import (
 )
 
 router = APIRouter()
+STREAM_BLOCK_MS = 1000
 
 
 async def send(socket: WebSocket, data: dict) -> None:
@@ -126,6 +127,19 @@ async def socket_loop(
     next_auth = monotonic() + 5
     next_renew = 0.0
     pending = asyncio.create_task(socket.receive())
+    # One blocking XREAD waits on the event and feed streams alongside the
+    # client's next frame, so new moves are pushed as soon as they are written
+    # instead of on the next poll. The block stays under the Redis client's
+    # 2 s socket timeout and wakes the loop for lease renewals.
+    reader: asyncio.Task | None = None
+
+    async def wait_for_streams(events_from: str, feed_from: str):
+        return await service.platform.redis.xread(
+            {events_key: events_from, feed_key: feed_from},
+            count=1,
+            block=STREAM_BLOCK_MS,
+        )
+
     try:
         while True:
             if monotonic() >= next_auth:
@@ -140,8 +154,16 @@ async def socket_loop(
                     "renew", game_id, player_id=str(player_id), owner=owner
                 )
                 next_renew = monotonic() + 3
-            done, _ = await asyncio.wait({pending}, timeout=0.3)
-            if done:
+            if reader is None:
+                reader = asyncio.create_task(
+                    wait_for_streams(f"{cursor}-0", feed_cursor or "0-0")
+                )
+            done, _ = await asyncio.wait(
+                {pending, reader},
+                timeout=STREAM_BLOCK_MS / 1000 + 0.5,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if pending in done:
                 frame = pending.result()
                 if frame["type"] == "websocket.disconnect":
                     return
@@ -183,14 +205,17 @@ async def socket_loop(
                         raise
                     await send(socket, {"type": "error", "code": exc.code})
                 pending = asyncio.create_task(socket.receive())
-            # Idle ticks run one non-blocking XREAD over the event and feed
-            # streams instead of reading the match state. Event ids are
-            # `{sequence}-0`, so any entry past the cursor means new moves.
-            # A full load still runs on each renewal, to notice a deleted game.
-            fresh = await service.platform.redis.xread(
-                {events_key: f"{cursor}-0", feed_key: feed_cursor or "0-0"}, count=1
-            )
-            streams = set(fresh) if isinstance(fresh, dict) else {s for s, _ in fresh}
+            # Event ids are `{sequence}-0`, so any entry past the cursor means
+            # new moves. A full load still runs on each renewal, to notice a
+            # deleted game.
+            streams: set[str] = set()
+            if reader.done():
+                fresh = reader.result()
+                reader = None
+                if fresh:
+                    streams = (
+                        set(fresh) if isinstance(fresh, dict) else {s for s, _ in fresh}
+                    )
             if renewed or events_key in streams:
                 state = await service.load_for_socket(game_id, player_id)
                 if state.sequence != cursor:
@@ -198,10 +223,11 @@ async def socket_loop(
             if feed_key in streams:
                 feed_cursor = await forward_feed(feed_cursor)
     finally:
-        if not pending.done():
-            pending.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await pending
+        for task in (pending, reader):
+            if task is not None and not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, RedisError):
+                    await task
 
 
 @router.post(

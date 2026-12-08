@@ -219,9 +219,23 @@ class MatchService:
         human = not state.seats[seat].bot
         if human:
             player = state.seats[seat]
-            player.timeouts += 1
-            player.consecutive_timeouts += 1
-            events.append({"event": "turn_timed_out", "seat": seat})
+            away = (
+                await self.repo.away_ms(game_id, player.player_id, now)
+                if player.player_id is not None
+                else None
+            )
+            # A player who dropped moments ago (a locked phone, a tunnel) is
+            # auto-played but not counted toward a takeover while they return.
+            excused = (
+                away is not None
+                and away <= self.platform.settings.match_away_grace_seconds * 1000
+            )
+            if excused:
+                events.append({"event": "turn_timed_out", "seat": seat, "away": True})
+            else:
+                player.timeouts += 1
+                player.consecutive_timeouts += 1
+                events.append({"event": "turn_timed_out", "seat": seat})
             if player.timeouts >= 5 or player.consecutive_timeouts >= 3:
                 player.bot = True
                 player.forfeited = True

@@ -37,6 +37,9 @@ class PracticeSession:
     reward_pending: bool = False
     finished_at: datetime | None = None
     finished: bool = False
+    # Monotonic time of the owner's last request; idle matches give their
+    # client slot to a new one.
+    touched_at: float = 0.0
     plays: dict[UUID, RecordedPlay] = field(default_factory=dict)
     # Serialises plays within one match; other matches never wait on it.
     lock: Lock = field(default_factory=Lock)
