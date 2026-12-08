@@ -25,6 +25,7 @@ dependencies = [
     "taskiq-redis>=1.0",
     "cryptography>=46,<51",
     "langgraph>=1.0,<2",
+    "google-cloud-storage>=3,<4",
 ]
 
 [project.optional-dependencies]

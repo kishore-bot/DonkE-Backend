@@ -70,5 +70,14 @@ def _s3(settings: Settings) -> ObjectStore | None:
     return S3Store(settings)
 
 
+def _gcs(settings: Settings) -> ObjectStore | None:
+    if not settings.season_media_bucket:
+        return None
+    from app.core.gcs_storage import GcsStore  # noqa: PLC0415 - google-cloud loads on use
+
+    return GcsStore(settings)
+
+
 register_storage("s3", _s3)
+register_storage("gcs", _gcs)
 register_storage("none", lambda _: None)
