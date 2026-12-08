@@ -90,7 +90,9 @@ def test_browser_ticket_is_origin_and_match_bound_and_single_use(monkeypatch):
             return storage.pop(key, None)
 
         platform = SimpleNamespace(
-            settings=SimpleNamespace(redis_prefix="test", public_base_url=origin),
+            settings=SimpleNamespace(
+                redis_prefix="test", public_base_url=origin, cors_allowed_origins=[]
+            ),
             redis=SimpleNamespace(set=store, getdel=consume),
         )
         monkeypatch.setattr(

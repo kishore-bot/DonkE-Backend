@@ -12,7 +12,7 @@ class Gemini:
         from google import genai
         from google.genai import types
         from pydantic_ai import Agent, NativeOutput
-        from pydantic_ai.models.google import GoogleModel
+        from pydantic_ai.models.google import GoogleModel, GoogleModelSettings
         from pydantic_ai.providers.google import GoogleProvider
 
         assert settings.gemini_api_key is not None
@@ -26,6 +26,15 @@ class Gemini:
             api_key=settings.gemini_api_key.get_secret_value(),
             http_options=types.HttpOptions(api_version="v1beta"),
         )
+        level = settings.gemini_thinking_level
+        # Text calls only; None keeps the model default.
+        thinking = types.ThinkingLevel(level.upper()) if level else None
+        self.thinking = (
+            types.ThinkingConfig(thinking_level=thinking) if thinking else None
+        )
+        coach_settings: GoogleModelSettings = {"max_tokens": 120}
+        if thinking:
+            coach_settings["google_thinking_config"] = {"thinking_level": thinking}
         self.coach = Agent(
             GoogleModel(
                 settings.gemini_text_model, provider=GoogleProvider(client=self.client)
@@ -33,7 +42,7 @@ class Gemini:
             output_type=NativeOutput(Choice),
             instructions="Choose one exact rule key from the candidate rules. Return that key only.",
             retries=0,
-            model_settings={"max_tokens": 120},
+            model_settings=coach_settings,
         )
 
     async def close(self) -> None:
@@ -55,6 +64,7 @@ class Gemini:
                 response_mime_type="application/json",
                 response_schema=Choice,
                 max_output_tokens=120,
+                thinking_config=self.thinking,
             ),
         )
         choice = Choice.model_validate_json(reply.text or "")
@@ -67,7 +77,9 @@ class Gemini:
         reply = await self.client.aio.models.generate_content(
             model=self.settings.gemini_text_model,
             contents=prompt,
-            config=types.GenerateContentConfig(max_output_tokens=200, temperature=0.8),
+            config=types.GenerateContentConfig(
+                max_output_tokens=200, temperature=0.8, thinking_config=self.thinking
+            ),
         )
         usage = reply.usage_metadata
         return Written(

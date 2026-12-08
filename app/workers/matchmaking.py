@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
+from app.core.observability import setup
 from app.core.platform import Platform, open_platform
 from app.modules.lobby.repositories.lobby import LobbyConflict, LobbyRepository
 from app.modules.lobby.services.lobby import QUEUES, LobbyService
@@ -131,5 +132,5 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    setup(Settings())
     asyncio.run(main())

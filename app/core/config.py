@@ -1,13 +1,19 @@
+import re
+from typing import Annotated, Literal
+
 from pydantic import (
     Field,
     HttpUrl,
     PostgresDsn,
     RedisDsn,
     SecretStr,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+ORIGIN = re.compile(r"^https?://[A-Za-z0-9.-]+(:\d+)?$")
 
 
 class Settings(BaseSettings):
@@ -26,6 +32,21 @@ class Settings(BaseSettings):
     # Reverse proxies whose X-Forwarded-For header is trusted, as CIDRs.
     # Empty (the default): no proxy, so the direct peer address is the client.
     trusted_proxies: list[str] = Field(default=[])
+    # Other web origins allowed to call the API and open match sockets, comma
+    # separated, e.g. http://localhost:3000. The site's own origin needs no
+    # entry. Credentials (cookies) are never shared cross-origin.
+    cors_allowed_origins: Annotated[list[str], NoDecode] = Field(default=[])
+
+    @field_validator("cors_allowed_origins", mode="before")
+    @classmethod
+    def split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = [item.strip() for item in value.split(",") if item.strip()]
+        if isinstance(value, list):
+            for origin in value:
+                if not isinstance(origin, str) or not ORIGIN.fullmatch(origin):
+                    raise ValueError(f"Not a web origin: {origin!r}")
+        return value
 
     postgres_dsn: PostgresDsn | None = None
     redis_dsn: RedisDsn | None = None
@@ -91,6 +112,17 @@ class Settings(BaseSettings):
     @classmethod
     def empty_media_setting(cls, value: object) -> object:
         return None if value == "" else value
+
+    # How much Gemini reasons before text answers. Empty: the model's default.
+    gemini_thinking_level: Literal["", "minimal", "low", "medium", "high"] = ""
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @field_validator("gemini_thinking_level", "log_level", mode="before")
+    @classmethod
+    def normal_case(cls, value: object, info: ValidationInfo) -> object:
+        if not isinstance(value, str):
+            return value
+        return value.upper() if info.field_name == "log_level" else value.lower()
 
     gemini_text_model: str = "gemini-3.8-flash"
     gemini_voice_model: str = "gemini-3.8-flash-tts"
