@@ -319,3 +319,26 @@ def test_silent_players_drop_out(settings, monkeypatch):
             assert await voice_repo.peers(platform, channel) == {}
 
     asyncio.run(run())
+
+
+@pytest.mark.integration
+def test_link_reports_are_logged_without_addresses(client, settings, caplog):
+    asha, bimal = (sign_in(client) for _ in range(2))
+    _, b_id = befriend(client, asha, bimal)
+    path = f"/api/v1/voice-chat/friend:{b_id}/report"
+    body = {
+        "session": "s1",
+        "to_id": b_id,
+        "state": "failed",
+        "detail": "ice=failed local=relay remote=none",
+    }
+    with caplog.at_level("INFO", logger="donke.voice"):
+        sent = client.post(path, json=body, headers=headers(asha))
+    assert sent.status_code == 204, sent.text
+    assert any(
+        "voice link failed" in line and "local=relay" in line
+        for line in caplog.messages
+    )
+    # Only short facts in a fixed alphabet are accepted.
+    for bad in ({**body, "state": "great"}, {**body, "detail": "<script>"}):
+        assert client.post(path, json=bad, headers=headers(asha)).status_code == 422

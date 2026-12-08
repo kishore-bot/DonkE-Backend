@@ -54,6 +54,18 @@ class VoiceSignalPost(BaseModel):
     data: str = Field(min_length=1, max_length=16_000)
 
 
+class VoiceLinkReport(BaseModel):
+    """How one browser-to-browser audio link went, for the server log only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session: str = Field(min_length=1, max_length=64)
+    to_id: UUID
+    state: Literal["connected", "failed", "disconnected", "no_audio"]
+    # Short browser facts, e.g. "ice=failed local=relay remote=relay".
+    detail: str = Field(default="", max_length=200, pattern=r"^[\w =:/.,-]*$")
+
+
 class VoiceSignal(BaseModel):
     id: str
     from_id: UUID
