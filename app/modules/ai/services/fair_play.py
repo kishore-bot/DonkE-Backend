@@ -61,7 +61,9 @@ async def review(db: AsyncSession, player: UUID, now: datetime) -> CaseView | No
         )
         if sample.think_ms is not None
     ]
-    stats = json.loads(fair_play_stats(json.dumps(decisions)))
+    # The engine call can be long for a busy month; off the loop, the lease
+    # heartbeat keeps renewing while it runs.
+    stats = json.loads(await asyncio.to_thread(fair_play_stats, json.dumps(decisions)))
     if stats["score"] < QUEUE_SCORE:
         return None
     case = await db.scalar(

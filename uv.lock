@@ -671,8 +671,8 @@ requires-dist = [
     { name = "redis", specifier = ">=6,<9" },
     { name = "requests", specifier = ">=2.32,<3" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<3" },
-    { name = "taskiq", specifier = ">=0.11" },
-    { name = "taskiq-redis", specifier = ">=1.0" },
+    { name = "taskiq", specifier = ">=0.11,<0.14" },
+    { name = "taskiq-redis", specifier = ">=1.0,<2" },
 ]
 provides-extras = ["a2a"]
 
