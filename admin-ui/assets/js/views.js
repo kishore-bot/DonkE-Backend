@@ -7,6 +7,7 @@ const MOD = ["moderator", "admin"];
 const ADMIN = ["admin"];
 // Published pack keys. A test keeps this list in step with the backend catalog.
 const SEASON_PACKS = [
+  ["royal-trials-v1", "Royal Knights Trials v1"],
   ["grimoire-awakening-v2", "Grimoire Awakening v2"],
   ["skybound-voyage-v2", "Skybound Voyage v2"],
   ["grimoire-awakening-v1", "Grimoire Awakening v1"],

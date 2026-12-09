@@ -15106,6 +15106,60 @@
         ]
       }
     },
+    "/api/v1/story/packs/{pack_key}/assets/{asset_id}": {
+      "get": {
+        "operationId": "pack_asset_api_v1_story_packs__pack_key__assets__asset_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_key",
+            "required": true,
+            "schema": {
+              "title": "Pack Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Pack Asset",
+        "tags": [
+          "Season media"
+        ]
+      }
+    },
     "/api/v1/story/scenes/{pack_key}/{character_id}/model": {
       "get": {
         "operationId": "character_model_api_v1_story_scenes__pack_key___character_id__model_get",
