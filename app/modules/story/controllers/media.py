@@ -1,5 +1,6 @@
 """Review-gated publication of seasonal rigs and voice performances."""
 
+import asyncio
 from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Annotated
@@ -93,9 +94,10 @@ async def upload_media(
             )
             db.add(row)
         return MediaView.model_validate(row)
-    except BaseException:
+    except Exception, asyncio.CancelledError:
         # No row references the object, so remove it rather than leave an orphan.
-        await remove_object(storage, key)
+        # Shielded: a cancelled request must not also cancel its own cleanup.
+        await asyncio.shield(remove_object(storage, key))
         raise
 
 

@@ -146,7 +146,11 @@ class StoryStore:
                 return GameUpdate.model_validate(prior.update)
             game = await self.replay_game(db, row)
             next_game, update = await run_in_threadpool(play_game, game, command)
-            assert isinstance(next_game, SeededDuel)
+            if not isinstance(next_game, SeededDuel):
+                # An explicit check: `assert` is stripped under python -O.
+                raise AppError(
+                    409, "game_state_invalid", "The story duel could not continue"
+                )
             row.duel = next_game.freeze()
             row.finished = update.view.outcome is not None
             if row.finished:
