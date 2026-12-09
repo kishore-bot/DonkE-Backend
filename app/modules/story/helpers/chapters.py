@@ -46,6 +46,26 @@ CHAPTERS["grimoire-awakening-v2"] = CHAPTERS["grimoire-awakening-v1"]
 CHAPTERS["skybound-voyage-v2"] = CHAPTERS["skybound-voyage-v1"]
 
 
+# Each trial fixes its route, so the objective in the script is the one played.
+CHAPTERS["royal-trials-v1"] = (
+    Chapter(
+        OPENING_CHAPTER, 1, "Room at the Table", "Sekke", 101, 20, 40, route="storm"
+    ),
+    Chapter(
+        "rival",
+        2,
+        "Half a Step Apart",
+        "Langris",
+        127,
+        20,
+        35,
+        OPENING_CHAPTER,
+        route="reef",
+    ),
+    Chapter("finale", 3, "The Last Bell", "Zora", 149, 30, 55, "rival", route="seal"),
+)
+
+
 def chapter_for(pack: str, chapter_id: str = OPENING_CHAPTER) -> Chapter:
     chapter = next(
         (entry for entry in CHAPTERS.get(pack, ()) if entry.id == chapter_id), None

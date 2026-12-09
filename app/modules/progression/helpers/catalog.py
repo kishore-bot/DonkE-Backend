@@ -40,6 +40,15 @@ CATALOG = {
     "christmas_star_back": CatalogProduct(
         "Christmas Star card back", "card_back", 100, "Christmas", ((12, 10), (1, 5))
     ),
+    # Card skins restyle the face only; rank, suit and size stay standard.
+    "asta_cinder_cut_skin": CatalogProduct("Cinder Cut", "card_skin", 120),
+    "yuno_windfold_skin": CatalogProduct("Windfold", "card_skin", 110),
+    "noelle_tideglass_skin": CatalogProduct("Tideglass", "card_skin", 110),
+    "yami_after_hours_skin": CatalogProduct("After Hours", "card_skin", 140),
+    "black_bulls_workshop_skin": CatalogProduct(
+        "Bulls\u2019 Workshop", "card_skin", 90
+    ),
+    "golden_dawn_daybreak_skin": CatalogProduct("Dawn Ledger", "card_skin", 95),
 }
 
 

@@ -1,3 +1,5 @@
+from typing import Literal
+
 from app.modules.game.schemas.story import StoryRoute
 from app.modules.progression.schemas.content import CharacterPreview, SeasonPack
 
@@ -60,3 +62,32 @@ PACKS["grimoire-awakening-v2"] = rigged_pack("grimoire-awakening-v1", ("seal",))
 
 
 PACKS["skybound-voyage-v2"] = rigged_pack("skybound-voyage-v1", ("reef", "storm"))
+
+
+def royal_cast(
+    id: str, name: str, title: str, theme: Literal["crimson", "tempest"]
+) -> CharacterPreview:
+    # The bundled rig is the fallback; the scene endpoint serves the bucket rig.
+    return CharacterPreview(
+        id=id,
+        name=name,
+        title=title,
+        stage_theme=theme,
+        model_url=f"/models/{theme}-rig-v1.glb",
+    )
+
+
+PACKS["royal-trials-v1"] = SeasonPack(
+    anime_id="royal-knights-trials",
+    title="Royal Knights Trials",
+    description="Earn your seat at the royal table. When the final bell rings, watch the empty chair.",
+    cast=(
+        royal_cast("asta", "Asta", "Anti-magic duelist", "crimson"),
+        royal_cast("yuno", "Yuno", "Wind mage", "tempest"),
+        royal_cast("noelle", "Noelle", "Water royal", "tempest"),
+        royal_cast("langris", "Langris", "Spatial prodigy", "crimson"),
+        royal_cast("finral", "Finral", "Spatial courier", "tempest"),
+        royal_cast("mimosa", "Mimosa", "Plant healer", "tempest"),
+    ),
+    routes=("storm", "reef", "seal"),
+)

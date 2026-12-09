@@ -86,7 +86,11 @@ async def start_attempt(
         if manifest is None or manifest.season_id != body.season_id:
             raise AppError(409, "season_unavailable", "This season is unavailable")
         chapter = chapter_for(manifest.pack_key, body.chapter_id)
-        route = body.route or next(iter(manifest.pack.routes), None)
+        if chapter.route is not None and body.route not in (None, chapter.route):
+            raise AppError(
+                422, "story_route_unavailable", "This chapter has a set route"
+            )
+        route = chapter.route or body.route or next(iter(manifest.pack.routes), None)
         if route is not None and route not in manifest.pack.routes:
             raise AppError(
                 422, "story_route_unavailable", "Choose a route for this season"

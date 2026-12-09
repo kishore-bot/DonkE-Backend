@@ -22,6 +22,7 @@ from app.modules.story.helpers.media import (
     media_path,
     validate_media,
 )
+from app.modules.story.helpers.pack_assets import asset_key, rig_path
 from app.modules.story.models.season_cue import SeasonCue
 from app.modules.story.models.season_media import SeasonMedia
 from app.modules.story.repositories.media import approved_media
@@ -152,7 +153,10 @@ async def character_model(
         raise AppError(404, "season_character_not_found", "Character unavailable")
     async with platform.sessions() as db:
         row = await approved_media(db, pack_key, character_id, "model")
-    return {"model_url": media_path(row.id) if row else None}
+    # An approved upload wins; otherwise the pack's bucket rig, if it has one.
+    return {
+        "model_url": media_path(row.id) if row else rig_path(pack_key, character_id)
+    }
 
 
 @router.get("/story/media/{asset_id}", response_class=RedirectResponse)
@@ -162,6 +166,19 @@ async def public_media(asset_id: UUID, platform: PlatformDep) -> RedirectRespons
     if row is None or row.published_at is None or row.withdrawn_at is not None:
         raise AppError(404, "media_not_found", "Scene asset not found")
     return await asset_redirect(platform.storage, row.object_key)
+
+
+@router.get(
+    "/story/packs/{pack_key}/assets/{asset_id}", response_class=RedirectResponse
+)
+async def pack_asset(
+    pack_key: str, asset_id: str, platform: PlatformDep
+) -> RedirectResponse:
+    key = asset_key(pack_key, asset_id)
+    if key is None:
+        raise AppError(404, "media_not_found", "Scene asset not found")
+    # Signed URLs live five minutes; reusing one for four lets the browser cache the file.
+    return await asset_redirect(platform.storage, key, cache="private, max-age=240")
 
 
 @router.get("/admin/season-media/{asset_id}/preview", response_class=RedirectResponse)
@@ -178,7 +195,9 @@ async def preview_media(
     return await asset_redirect(platform.storage, row.object_key)
 
 
-async def asset_redirect(storage: ObjectStore | None, key: str) -> RedirectResponse:
+async def asset_redirect(
+    storage: ObjectStore | None, key: str, cache: str = "no-store"
+) -> RedirectResponse:
     try:
         url = await require_storage(storage).url(key)
     except AppError:
@@ -187,4 +206,4 @@ async def asset_redirect(storage: ObjectStore | None, key: str) -> RedirectRespo
         raise AppError(
             503, "media_unavailable", "Scene storage is unavailable"
         ) from exc
-    return RedirectResponse(url, headers={"Cache-Control": "no-store"})
+    return RedirectResponse(url, headers={"Cache-Control": cache})
