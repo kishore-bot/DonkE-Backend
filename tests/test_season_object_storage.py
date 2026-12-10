@@ -146,11 +146,13 @@ def test_the_registry_builds_the_configured_store(monkeypatch):
 def test_sweep_deletes_only_unreferenced_objects():
     from contextlib import asynccontextmanager
 
+    from app.modules.story.helpers.pack_assets import PACK_KEYS
     from app.workers import maintenance
 
     store = MemoryStore()
     old = datetime.now(UTC) - timedelta(hours=2)
-    for key in ("seasons/used.glb", "seasons/orphan.glb", "seasons/stuck.wav"):
+    bundled = min(PACK_KEYS)
+    for key in ("seasons/used.glb", "seasons/orphan.glb", "seasons/stuck.wav", bundled):
         store.objects[key] = "model/gltf-binary", b"", old
     store.objects["seasons/fresh.glb"] = "model/gltf-binary", b"", datetime.now(UTC)
     store.failing.add("seasons/stuck.wav")
@@ -165,9 +167,7 @@ def test_sweep_deletes_only_unreferenced_objects():
 
     platform = SimpleNamespace(storage=store, sessions=sessions)
     assert asyncio.run(maintenance.sweep_media(platform)) == 1
-    assert sorted(store.objects) == [
-        "seasons/fresh.glb",
-        "seasons/stuck.wav",
-        "seasons/used.glb",
-    ]
+    assert sorted(store.objects) == sorted(
+        [bundled, "seasons/fresh.glb", "seasons/stuck.wav", "seasons/used.glb"]
+    )
     assert asyncio.run(maintenance.sweep_media(SimpleNamespace(storage=None))) == 0
