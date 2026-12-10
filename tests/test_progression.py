@@ -122,6 +122,13 @@ def test_season_ledger_store_and_close_are_idempotent(client, settings):
         "reason": "Test season",
     }
     assert client.post("/api/v1/admin/seasons", json=payload).status_code == 403
+    packed = {**payload, "pack_key": "royal-trials-v1"}
+    rejected = client.post("/api/v1/admin/seasons", json=packed, headers=csrf)
+    assert rejected.status_code == 422
+    assert rejected.json()["error"] == {
+        "code": "invalid_request",
+        "message": "Packed seasons need 21 days starting at UTC midnight",
+    }
     created = client.post("/api/v1/admin/seasons", json=payload, headers=csrf)
     assert created.status_code == 201, created.text
     season_id = UUID(created.json()["id"])

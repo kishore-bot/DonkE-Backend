@@ -16,6 +16,27 @@ const SEASON_PACKS = [
 
 // A datetime-local value has no zone; the season form asks for UTC.
 const fromUtcInput = (value) => new Date(`${value}Z`).toISOString();
+const utcInput = (date) => date.toISOString().slice(0, 16);
+const PACK_DAYS = 21;
+
+// A packed season runs 21 days from UTC midnight: snap the start to 00:00
+// and fill in the end, so the admin only picks the first day.
+function packWindow(inputs) {
+  const pack = inputs.pack_key.input.value;
+  const start = inputs.starts_at.input;
+  const end = inputs.ends_at.input;
+  end.readOnly = Boolean(pack);
+  if (!pack) return;
+  if (!start.value) {
+    const tomorrow = new Date();
+    tomorrow.setUTCHours(24, 0, 0, 0);
+    start.value = utcInput(tomorrow);
+  }
+  const first = new Date(`${start.value.slice(0, 10)}T00:00Z`);
+  start.value = utcInput(first);
+  first.setUTCDate(first.getUTCDate() + PACK_DAYS);
+  end.value = utcInput(first);
+}
 
 function header(title, ...actions) {
   return h("div", { class: "topline" }, h("h1", {}, title), h("div", { class: "row" }, actions));
@@ -187,10 +208,10 @@ async function seasons({ admin, refresh }) {
   const rows = await api.get("/admin/seasons");
   const isAdmin = admin.role === "admin";
   const create = () => act("Create a season", [
-    { name: "pack_key", label: "Season pack (story mode needs one)", options: [["", "No pack"], ...SEASON_PACKS], value: "", parse: (value) => value || null },
+    { name: "pack_key", label: "Season pack (story mode needs one)", options: [["", "No pack"], ...SEASON_PACKS], value: "", parse: (value) => value || null, sync: packWindow },
     { name: "theme", label: "Theme (a pack uses its own title)", minlength: 3, maxlength: 60 },
-    { name: "starts_at", label: "Starts, UTC (a pack starts at 00:00)", type: "datetime-local", parse: fromUtcInput },
-    { name: "ends_at", label: "Ends, UTC (a pack ends 21 days later)", type: "datetime-local", parse: fromUtcInput },
+    { name: "starts_at", label: "Starts, UTC (a pack starts at 00:00 on this day)", type: "datetime-local", parse: fromUtcInput },
+    { name: "ends_at", label: "Ends, UTC (a pack fills this in: 21 days later)", type: "datetime-local", parse: fromUtcInput },
   ], (v) => api.post("/admin/seasons", v), refresh, "Season created");
   const status = (row) => {
     if (row.closed_at) return badge("closed");

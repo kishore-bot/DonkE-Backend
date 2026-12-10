@@ -108,9 +108,14 @@ export function ask(title, fields, submit, confirmLabel = "Confirm") {
     }),
   );
   error.hidden = true;
+  // A field's sync(inputs) keeps dependent inputs in step whenever the form changes.
+  const syncs = fields.filter((field) => field.sync);
+  form.onchange = syncs.length ? () => syncs.forEach((field) => field.sync(inputs)) : null;
+  form.onchange?.();
   return new Promise((resolve) => {
     const cleanup = () => {
       form.onsubmit = null;
+      form.onchange = null;
       document.getElementById("dialog-cancel").onclick = null;
       dialog.close();
     };
