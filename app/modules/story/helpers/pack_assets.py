@@ -72,6 +72,12 @@ PACK_RIGS: dict[str, dict[str, str]] = {
 }
 
 
+# Every bundled key; the hourly media sweep must never delete these.
+PACK_KEYS: frozenset[str] = frozenset(
+    key for assets in PACK_ASSETS.values() for key in assets.values()
+)
+
+
 def asset_key(pack_key: str, asset_id: str) -> str | None:
     return PACK_ASSETS.get(pack_key, {}).get(asset_id)
 
