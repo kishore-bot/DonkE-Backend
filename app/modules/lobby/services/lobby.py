@@ -55,9 +55,11 @@ class LobbyService:
         # without them, claims take the queue head in order.
         self.facts = facts
 
-    async def _command(self, operation: str, **fields: str | int | bool) -> dict:
+    async def _command(self, operation: str, **fields: str | int | bool | None) -> dict:
+        # Lua reads a JSON null as a truthy value, so absent fields are left out.
+        present = {key: value for key, value in fields.items() if value is not None}
         try:
-            return await self.repository.execute(operation, **fields)
+            return await self.repository.execute(operation, **present)
         except LobbyConflict as exc:
             error = ERRORS.get(exc.code)
             if error is None:
@@ -65,7 +67,11 @@ class LobbyService:
             raise AppError(error[0], exc.code, error[1]) from exc
 
     async def room(
-        self, operation: str, player: Profile, room_id: UUID, **fields: str | int | bool
+        self,
+        operation: str,
+        player: Profile,
+        room_id: UUID,
+        **fields: str | int | bool | None,
     ) -> Room:
         return Room.model_validate(
             await self._command(
@@ -78,33 +84,59 @@ class LobbyService:
         )
 
     async def create_room(
-        self, player: Profile, capacity: int, *, finals: bool = False
+        self,
+        player: Profile,
+        capacity: int,
+        *,
+        finals: bool = False,
+        character: str | None = None,
     ) -> Room:
         return await self.room(
-            "create_room", player, uuid4(), capacity=capacity, finals=finals
+            "create_room",
+            player,
+            uuid4(),
+            capacity=capacity,
+            finals=finals,
+            character=character,
         )
+
+    async def set_character(self, player: UUID, character: str | None) -> None:
+        """Refresh the portrait on a waiting seat or queue entry."""
+        await self._command("character", player=str(player), character=character)
 
     async def leave_room(self, player: Profile, room_id: UUID) -> None:
         await self._command("leave_room", player=str(player.id), room_id=str(room_id))
 
-    async def join_queue(self, player: Profile, mode: Mode) -> QueueStatus:
+    async def join_queue(
+        self, player: Profile, mode: Mode, character: str | None = None
+    ) -> QueueStatus:
         result = await self._command(
             "enqueue",
             player=str(player.id),
             name=player.display_name,
             mode=mode,
             queue=queue_for(mode, player.mmr),
+            character=character,
         )
         return QueueStatus.model_validate(result)
 
-    async def join_party(self, party_id: UUID, roster: list[Profile]) -> QueueStatus:
+    async def join_party(
+        self,
+        party_id: UUID,
+        roster: list[Profile],
+        characters: dict[UUID, str | None] | None = None,
+    ) -> QueueStatus:
         result = await self._command(
             "enqueue_party",
             player=str(roster[0].id),
             party=str(party_id),
             roster=json.dumps(
                 [
-                    {"player_id": str(member.id), "name": member.display_name}
+                    {
+                        "player_id": str(member.id),
+                        "name": member.display_name,
+                        "character": (characters or {}).get(member.id),
+                    }
                     for member in roster
                 ]
             ),

@@ -156,5 +156,5 @@ class PartyService:
                 roster[player_id],
                 *(roster[member] for member in member_ids if member != player_id),
             ]
-            await require_online_setup(db, member_ids)
-            return await self.lobby.join_party(party.id, lineup)
+            characters = await require_online_setup(db, member_ids)
+            return await self.lobby.join_party(party.id, lineup, characters)

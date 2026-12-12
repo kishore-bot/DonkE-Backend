@@ -14,7 +14,7 @@ SITUATION_NAMES: dict[Language, dict[Situation, str]] = {
     "en": {
         "leading": "leading a trick",
         "following": "following suit",
-        "cutting": "giving a Vettu",
+        "cutting": "landing a Strike",
         "near_escape": "the last two cards",
     },
 }
@@ -31,7 +31,7 @@ NOT_ENOUGH: dict[Language, str] = {
 
 
 ROASTS: dict[Language, str] = {
-    "en": "{name} is today's Donkey! {cards} cards picked up from {cuts} Vettus. Better luck next deal!",
+    "en": "{name} is today's Donkey! {cards} cards picked up from {cuts} Strikes. Better luck next deal!",
 }
 
 

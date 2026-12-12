@@ -28,7 +28,7 @@ VOICE = "Puck"
 LINES: dict[str, str] = {
     "match-start": "Cards are dealt. Let the duel begin!",
     "your-turn": "Your turn!",
-    "strike-1": "Vettu!",
+    "strike-1": "Strike!",
     "strike-2": "Strike! The pile changes hands!",
     "strike-3": "What a cut!",
     "pickup-you": "Ouch! You take the whole pile!",

@@ -22,7 +22,7 @@ from app.modules.identity.schemas.profile import (
 router = APIRouter()
 
 PREVIEW: dict[Language, str] = {
-    "en": "Vettu! Seat two picks up the whole pile. What a moment!",
+    "en": "Strike! Seat two picks up the whole pile. What a moment!",
 }
 
 Sequence = Annotated[int, Path(ge=1, le=1020)]

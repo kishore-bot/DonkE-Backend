@@ -12,7 +12,7 @@ VoiceId = Literal["kore", "puck", "leda", "aoede"]
 
 VOICES: dict[VoiceId, tuple[str, str]] = {
     "kore": ("Calm commentator", "Steady and clear, like a radio caster"),
-    "puck": ("Energetic caster", "Fast and excited on every Vettu"),
+    "puck": ("Energetic caster", "Fast and excited on every Strike"),
     "leda": ("Warm storyteller", "Friendly, like an uncle at the table"),
     "aoede": ("Playful friend", "Bright and teasing, full of banter"),
 }

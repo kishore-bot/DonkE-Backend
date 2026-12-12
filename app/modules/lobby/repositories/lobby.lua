@@ -144,14 +144,17 @@ local function room_seat(room, player)
     end
 end
 
-local function new_seat(player, name, ready, bot)
-    return {player_id = player, display_name = name, ready = ready, bot = bot}
+local function new_seat(player, name, ready, bot, character)
+    return {
+        player_id = player, display_name = name, ready = ready, bot = bot,
+        character_id = character,
+    }
 end
 
-local function enqueue(player, name, mode, queue, since, party, mates)
+local function enqueue(player, name, mode, queue, since, party, mates, character)
     write('member', player, {
         kind = 'queued', id = queue, mode = mode, enqueued_ms = since, name = name,
-        party = party, mates = mates,
+        party = party, mates = mates, character = character,
     }, input.queue_ttl)
     redis.call('ZADD', key('queue', queue), since, player)
 end
@@ -172,7 +175,10 @@ local function expire_acceptance(room, now)
             if not ready[mate] then accepted = false break end
         end
         if accepted then
-            enqueue(entry.player_id, entry.name, room.mode, room.queue, entry.since, entry.party, entry.mates)
+            enqueue(
+                entry.player_id, entry.name, room.mode, room.queue, entry.since,
+                entry.party, entry.mates, entry.character
+            )
         end
     end
     remove('room', room.id)
@@ -192,7 +198,10 @@ local function rollback(id, claim)
         local member = membership(entry.player_id)
         if not (claim.cancelled and claim.cancelled[entry.player_id])
             and matching_id(member, 'claim', id) then
-            enqueue(entry.player_id, entry.name, claim.mode, claim.queue, entry.since, entry.party, entry.mates)
+            enqueue(
+                entry.player_id, entry.name, claim.mode, claim.queue, entry.since,
+                entry.party, entry.mates, entry.character
+            )
         end
     end
     drop_claim(id)
@@ -262,6 +271,7 @@ if op == 'claim' then
                     table.insert(unit, {
                         player_id = mate, name = queued.name, since = queued.enqueued_ms,
                         party = queued.party, mates = queued.mates,
+                        character = queued.character,
                     })
                 end
             end
@@ -314,7 +324,7 @@ if op == 'finalize' or op == 'rollback' then
             rollback(input.claim_id, claim)
             return failure('claim_cancelled')
         end
-        table.insert(seats, new_seat(entry.player_id, entry.name, false, false))
+        table.insert(seats, new_seat(entry.player_id, entry.name, false, false, entry.character))
     end
     if read('room', input.room_id) then return failure('id_collision') end
     for index = #seats + 1, claim.seats do
@@ -339,12 +349,30 @@ if op == 'status' then
     return cjson.encode(status(member))
 end
 
+if op == 'character' then
+    -- Cheap refresh of a waiting seat or queue entry; a started game keeps its own.
+    if member and member.kind == 'room' then
+        local room = live_room(member.id)
+        local index = room and room_seat(room, input.player)
+        if index and not room.game_id and room.status ~= 'playing'
+            and room.seats[index].character_id ~= input.character then
+            room.seats[index].character_id = input.character
+            room.revision = (room.revision or 0) + 1
+            write('room', room.id, room, input.room_ttl)
+        end
+    elseif member and member.kind == 'queued' then
+        member.character = input.character
+        write('member', input.player, member, input.queue_ttl)
+    end
+    return cjson.encode({})
+end
+
 if op == 'enqueue' then
     if member then
         if member.mode == input.mode then return cjson.encode(status(member)) end
         return failure('player_busy')
     end
-    enqueue(input.player, input.name, input.mode, input.queue, now_ms())
+    enqueue(input.player, input.name, input.mode, input.queue, now_ms(), nil, nil, input.character)
     return cjson.encode(status(membership(input.player)))
 end
 
@@ -361,7 +389,10 @@ if op == 'enqueue_party' then
     end
     local since = now_ms()
     for _, entry in ipairs(roster) do
-        enqueue(entry.player_id, entry.name, 'classic', 'classic', since, input.party, mates)
+        enqueue(
+            entry.player_id, entry.name, 'classic', 'classic', since, input.party, mates,
+            entry.character
+        )
     end
     return cjson.encode(status(membership(input.player)))
 end
@@ -393,7 +424,7 @@ if op == 'create_room' then
     if read('room', input.room_id) then return failure('id_collision') end
     local room = {
         id = input.room_id, host_id = input.player, capacity = input.capacity,
-        seats = {new_seat(input.player, input.name, false, false)},
+        seats = {new_seat(input.player, input.name, false, false, input.character)},
         finals = input.finals,
     }
     save_room(room)
@@ -418,7 +449,7 @@ if op == 'join_room' then
     if room.finals and not input.finalist then return failure('finalists_only') end
     if ready_locked(room) then return failure('room_locked') end
     if #room.seats >= room.capacity then return failure('room_full') end
-    table.insert(room.seats, new_seat(input.player, input.name, false, false))
+    table.insert(room.seats, new_seat(input.player, input.name, false, false, input.character))
     save_room(room)
     return room_response(room)
 end

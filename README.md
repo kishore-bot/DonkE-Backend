@@ -63,7 +63,7 @@ The launcher migrates PostgreSQL, prepares object storage, seeds a local season 
 
 The `black-clover-s1` pack runs 28 days: 26 story chapters in three weekly acts, then a finals in the last five days. [The finals rules](app/modules/progression/helpers/finals.py) hold the numbers, and [the finals service](app/modules/progression/services/finals.py) applies them.
 
-- **Qualify.** Clear every chapter and earn 150 online points at any time in the season. Only matches with at least two people add online points: 5 for playing, 3 for escaping, and 2 per Vettu.
+- **Qualify.** Clear every chapter and earn 150 online points at any time in the season. Only matches with at least two people add online points: 5 for playing, 3 for escaping, and 2 per Strike.
 - **Play.** `POST /api/v1/rooms` with `"finals": true` opens a table for 2 to 4 qualified players with no bots. Each player is checked on create, on join, and again when the match starts. A table that fails the start check is closed.
 - **Score.** A finals match scores `(players - place) / (players - 1)`. The Donkey, a seat a bot took over, and anyone still holding cards at the time limit score 0.
 - **Title.** Closing the season awards it. A sole qualifier takes it unopposed. Otherwise it goes to the best average among those with at least five finals matches, then most first places, matches, and online points. Players level on all of these share it. If nobody has five matches, nobody gets it.

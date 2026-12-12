@@ -73,8 +73,14 @@ class RoomInviteService:
         room_id, inviter = found
         async with self.platform.sessions.begin() as db:
             await ensure_not_blocked(db, profile.id, inviter)
-            await require_online_setup(db, [profile.id])
+            characters = await require_online_setup(db, [profile.id])
             now = utc_now()
             season = await seasons.active_season(db, now)
             finalist = await finals.is_finalist(db, season, profile.id, now)
-        return await self.lobby.room("join_room", profile, room_id, finalist=finalist)
+        return await self.lobby.room(
+            "join_room",
+            profile,
+            room_id,
+            finalist=finalist,
+            character=characters[profile.id],
+        )

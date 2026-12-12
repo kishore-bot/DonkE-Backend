@@ -15,7 +15,7 @@ from app.modules.progression.schemas.analytics import (
 )
 
 BADGES = {
-    "vettu_king": ("cuts_given", "Most Vettus given"),
+    "vettu_king": ("cuts_given", "Most Strikes given"),
     "pile_magnet": ("cards_picked", "Picked up the most cards"),
 }
 
