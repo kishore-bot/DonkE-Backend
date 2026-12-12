@@ -91,3 +91,28 @@ PACKS["royal-trials-v1"] = SeasonPack(
     ),
     routes=("storm", "reef", "seal"),
 )
+
+
+# The whole Black Clover story in one season, ending in the Wizard King finals.
+# It casts the same duelists as the trials, so it shares their rigs.
+PACKS["black-clover-s1"] = SeasonPack(
+    anime_id="black-clover",
+    title="Road to Wizard King",
+    description="Clear the whole story, earn your place online, then play for the title.",
+    cast=PACKS["royal-trials-v1"].cast,
+    routes=("storm", "reef", "seal"),
+)
+
+
+# How long a packed season runs. A pack not listed here runs PACK_DAYS.
+PACK_DAYS = 21
+LONG_PACKS = {"black-clover-s1": 28}
+
+
+def pack_days(key: str) -> int:
+    return LONG_PACKS.get(key, PACK_DAYS)
+
+
+def pack_weeks(key: str) -> int:
+    """Weeks in a packed season, and so the most streak stars it can give."""
+    return pack_days(key) // 7

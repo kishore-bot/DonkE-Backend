@@ -14,6 +14,7 @@ from app.modules.matches.models.match_record import MatchRecord
 from app.modules.matches.schemas.results import MatchReplay, MatchRewards
 from app.modules.matches.services.results import participant_receipt
 from app.modules.progression.models.season import Season
+from app.modules.progression.services import finals
 from app.modules.progression.services.analytics import match_analytics
 from app.modules.progression.services.match_rewards import on_match
 from app.modules.progression.services.medals import record_game
@@ -68,6 +69,8 @@ async def record(db: AsyncSession, replay: MatchReplay, completed: datetime) -> 
     }
     analytics = match_analytics(replay)
     rewards = await on_match(db, analytics, season, completed)
+    if season is not None and replay.admission and replay.admission.finals:
+        await finals.record_match(db, season.id, analytics)
     seated = []
     for seat in analytics.seats:
         if seat.player_id is None:

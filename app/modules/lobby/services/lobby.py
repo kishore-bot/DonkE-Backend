@@ -28,6 +28,7 @@ ERRORS = {
     "player_busy": (409, "Leave your current room or queue first"),
     "room_full": (409, "This room is full"),
     "room_locked": (409, "The ready countdown is locked. The match is about to start."),
+    "finalists_only": (403, "Only qualified players can join the finals"),
     "matchmade_room": (409, "The lobby is managed by matchmaking"),
     "host_required": (403, "Only the host can remove a seat"),
     "cannot_kick_self": (422, "Use leave to give up your own seat"),
@@ -76,8 +77,12 @@ class LobbyService:
             )
         )
 
-    async def create_room(self, player: Profile, capacity: int) -> Room:
-        return await self.room("create_room", player, uuid4(), capacity=capacity)
+    async def create_room(
+        self, player: Profile, capacity: int, *, finals: bool = False
+    ) -> Room:
+        return await self.room(
+            "create_room", player, uuid4(), capacity=capacity, finals=finals
+        )
 
     async def leave_room(self, player: Profile, room_id: UUID) -> None:
         await self._command("leave_room", player=str(player.id), room_id=str(room_id))

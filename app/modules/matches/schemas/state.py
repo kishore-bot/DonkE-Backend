@@ -27,6 +27,8 @@ class MatchAdmission(BaseModel):
     season_title: str | None = None
     pack_key: str | None = None
     rules_version: str = "kazhutha-v1"
+    # A season finals match.
+    finals: bool = False
 
 
 class MatchState(BaseModel):

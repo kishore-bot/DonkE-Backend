@@ -55,11 +55,6 @@ def label(card: dict[str, Any]) -> str:
 
 TIPS: dict[Language, str] = {
     "en": "Move {move}: you played {played}, but {best} was safer ({best_pct}% vs {played_pct}%).",
-    "ml": "നീക്കം {move}: നിങ്ങൾ {played} ഇട്ടു, പക്ഷേ {best} കൂടുതൽ സുരക്ഷിതമായിരുന്നു ({best_pct}% / {played_pct}%).",
-    "ta": "நகர்வு {move}: நீங்கள் {played} போட்டீர்கள், ஆனால் {best} பாதுகாப்பானது ({best_pct}% / {played_pct}%).",
-    "hi": "चाल {move}: आपने {played} चला, लेकिन {best} ज़्यादा सुरक्षित था ({best_pct}% / {played_pct}%)।",
-    "kn": "ನಡೆ {move}: ನೀವು {played} ಆಡಿದಿರಿ, ಆದರೆ {best} ಹೆಚ್ಚು ಸುರಕ್ಷಿತವಾಗಿತ್ತು ({best_pct}% / {played_pct}%).",
-    "te": "ఎత్తు {move}: మీరు {played} వేశారు, కానీ {best} మరింత సురక్షితం ({best_pct}% / {played_pct}%).",
 }
 
 

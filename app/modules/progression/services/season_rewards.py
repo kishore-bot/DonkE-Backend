@@ -19,6 +19,7 @@ from app.modules.progression.helpers.catalog import (
     TIER_REWARDS,
     tier_reached,
 )
+from app.modules.progression.helpers.season_content import pack_weeks
 from app.modules.progression.models.season import Season
 from app.modules.progression.models.season_player import SeasonPlayer
 from app.modules.progression.models.weekly_player import WeeklyPlayer
@@ -100,7 +101,10 @@ class SeasonRewardsService:
                         claimed=f"bonus:{season.id}:{player}:{tier}" in refs,
                     )
                     for tier, (needed, slot) in BONUS_TRACK.items()
-                    if needed <= min(stars, 3)
+                    if needed <= stars
+                    and (
+                        season.pack_key is None or needed <= pack_weeks(season.pack_key)
+                    )
                 )
                 if gifts:
                     inbox.append(
@@ -145,7 +149,8 @@ class SeasonRewardsService:
                 return credited
             if bonus is not None:
                 if bonus not in BONUS_TRACK or (
-                    season.pack_key is not None and BONUS_TRACK[bonus][0] > 3
+                    season.pack_key is not None
+                    and BONUS_TRACK[bonus][0] > pack_weeks(season.pack_key)
                 ):
                     raise AppError(404, "bonus_not_found", "Bonus tier not found")
                 needed, slot = BONUS_TRACK[bonus]

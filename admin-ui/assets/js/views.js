@@ -7,6 +7,7 @@ const MOD = ["moderator", "admin"];
 const ADMIN = ["admin"];
 // Published pack keys. A test keeps this list in step with the backend catalog.
 const SEASON_PACKS = [
+  ["black-clover-s1", "Road to Wizard King (Black Clover, 28 days)"],
   ["royal-trials-v1", "Royal Knights Trials v1"],
   ["grimoire-awakening-v2", "Grimoire Awakening v2"],
   ["skybound-voyage-v2", "Skybound Voyage v2"],
@@ -18,8 +19,9 @@ const SEASON_PACKS = [
 const fromUtcInput = (value) => new Date(`${value}Z`).toISOString();
 const utcInput = (date) => date.toISOString().slice(0, 16);
 const PACK_DAYS = 21;
+const LONG_PACKS = { "black-clover-s1": 28 };
 
-// A packed season runs 21 days from UTC midnight: snap the start to 00:00
+// A packed season has a fixed length from UTC midnight: snap the start to 00:00
 // and fill in the end, so the admin only picks the first day.
 function packWindow(inputs) {
   const pack = inputs.pack_key.input.value;
@@ -34,7 +36,7 @@ function packWindow(inputs) {
   }
   const first = new Date(`${start.value.slice(0, 10)}T00:00Z`);
   start.value = utcInput(first);
-  first.setUTCDate(first.getUTCDate() + PACK_DAYS);
+  first.setUTCDate(first.getUTCDate() + (LONG_PACKS[pack] ?? PACK_DAYS));
   end.value = utcInput(first);
 }
 
@@ -211,7 +213,7 @@ async function seasons({ admin, refresh }) {
     { name: "pack_key", label: "Season pack (story mode needs one)", options: [["", "No pack"], ...SEASON_PACKS], value: "", parse: (value) => value || null, sync: packWindow },
     { name: "theme", label: "Theme (a pack uses its own title)", minlength: 3, maxlength: 60 },
     { name: "starts_at", label: "Starts, UTC (a pack starts at 00:00 on this day)", type: "datetime-local", parse: fromUtcInput },
-    { name: "ends_at", label: "Ends, UTC (a pack fills this in: 21 days later)", type: "datetime-local", parse: fromUtcInput },
+    { name: "ends_at", label: "Ends, UTC (a pack fills this in for you)", type: "datetime-local", parse: fromUtcInput },
   ], (v) => api.post("/admin/seasons", v), refresh, "Season created");
   const status = (row) => {
     if (row.closed_at) return badge("closed");

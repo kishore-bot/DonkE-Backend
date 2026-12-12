@@ -4,33 +4,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.modules.progression.models.season_chapter_clear import SeasonChapterClear
-from app.modules.progression.models.season_story_progress import SeasonStoryProgress
 from app.modules.progression.schemas.content import SeasonManifest
 from app.modules.story.dto.chapter import Chapter
-from app.modules.story.helpers.chapters import OPENING_CHAPTER
 from app.modules.story.schemas.chapters import ChapterView
-
-
-async def cleared_chapters(
-    db: AsyncSession, season: UUID, player: UUID | None
-) -> set[str]:
-    if player is None:
-        return set()
-    cleared = set(
-        await db.scalars(
-            select(SeasonChapterClear.chapter_id).where(
-                SeasonChapterClear.season_id == season,
-                SeasonChapterClear.player_id == player,
-            )
-        )
-    )
-    if await db.get(SeasonStoryProgress, (season, player)) is not None:
-        cleared.add(OPENING_CHAPTER)
-    return cleared
 
 
 def describe(
@@ -63,4 +39,5 @@ def describe(
         coins=chapter.coins,
         points=chapter.points,
         status=status,
+        route=chapter.route,
     )

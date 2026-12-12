@@ -128,6 +128,7 @@ def test_match_reconnects_and_settles_in_original_season_after_rollover(settings
                             "season_title": "Old cast",
                             "pack_key": "grimoire-awakening-v1",
                             "rules_version": "kazhutha-v1",
+                            "finals": False,
                         }
 
                     async def close():

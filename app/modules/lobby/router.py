@@ -7,6 +7,8 @@ from app.modules.identity.dependencies import CurrentPlayer, PlayerWrites
 from app.modules.lobby.dependencies import Lobby
 from app.modules.lobby.schemas.queue import QueueRequest, QueueStatus
 from app.modules.lobby.schemas.rooms import ReadyRequest, Room, RoomCreate
+from app.modules.progression.helpers.clock import utc_now
+from app.modules.progression.services import finals, seasons
 from app.modules.progression.services.play_setup import require_online_setup
 
 rooms = APIRouter(prefix="/api/v1/rooms", tags=["Rooms"])
@@ -19,7 +21,11 @@ async def create_room(
 ) -> Room:
     async with platform.sessions.begin() as db:
         await require_online_setup(db, [player.profile.id])
-    return await lobby.create_room(player.profile, body.capacity)
+        if body.finals:
+            now = utc_now()
+            season = await seasons.active_season(db, now)
+            await finals.require_finalist(db, season, player.profile.id, now)
+    return await lobby.create_room(player.profile, body.capacity, finals=body.finals)
 
 
 @rooms.get("/{room_id}")
@@ -33,7 +39,10 @@ async def join_room(
 ) -> Room:
     async with platform.sessions.begin() as db:
         await require_online_setup(db, [player.profile.id])
-    return await lobby.room("join_room", player.profile, room_id)
+        now = utc_now()
+        season = await seasons.active_season(db, now)
+        finalist = await finals.is_finalist(db, season, player.profile.id, now)
+    return await lobby.room("join_room", player.profile, room_id, finalist=finalist)
 
 
 @rooms.put("/{room_id}/ready", dependencies=PlayerWrites)

@@ -92,6 +92,8 @@ async def on_match(
     season_time = (
         min(now, season.ends_at - timedelta(microseconds=1)) if season else now
     )
+    # Season finals only count points earned at a table with other people.
+    people = sum(seat.player_id is not None for seat in analytics.seats)
     rewards: dict[UUID, MatchRewards] = {}
     for player, index in eligible:
         wallet = await wallet_lock(db, player)
@@ -130,11 +132,13 @@ async def on_match(
             continue
         points = 5 + 3 * escaped + 2 * cuts
         bank = bank_share(amount, perks)
+        online = points if people >= 2 else 0
         award.season_points, award.bank_coins = points, bank
         row = insert(SeasonPlayer).values(
             season_id=season.id,
             player_id=player,
             points=points,
+            online_points=online,
             bank=bank,
             peak_mmr=entrants[player].mmr,
         )
@@ -143,6 +147,7 @@ async def on_match(
                 index_elements=[SeasonPlayer.season_id, SeasonPlayer.player_id],
                 set_={
                     "points": SeasonPlayer.points + points,
+                    "online_points": SeasonPlayer.online_points + online,
                     "bank": SeasonPlayer.bank + bank,
                     "peak_mmr": func.greatest(
                         SeasonPlayer.peak_mmr, entrants[player].mmr

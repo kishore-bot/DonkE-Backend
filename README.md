@@ -59,6 +59,19 @@ The launcher migrates PostgreSQL, prepares object storage, seeds a local season 
 | [AI gateway](app/modules/ai/services/gateway.py) | Apply call limits, token reservations, timeouts, and fallbacks. Rust supplies coaching evidence. Gemini can select or reword an answer and synthesize recorded commentary. |
 | [Story](app/modules/story) and [progression](app/modules/progression) | Pin season and character choices at admission. An eligible first clear credits rewards once. Store equipment, season tiers, medals, and awakening progress. |
 
+### Season finals
+
+The `black-clover-s1` pack runs 28 days: 26 story chapters in three weekly acts, then a finals in the last five days. [The finals rules](app/modules/progression/helpers/finals.py) hold the numbers, and [the finals service](app/modules/progression/services/finals.py) applies them.
+
+- **Qualify.** Clear every chapter and earn 150 online points at any time in the season. Only matches with at least two people add online points: 5 for playing, 3 for escaping, and 2 per Vettu.
+- **Play.** `POST /api/v1/rooms` with `"finals": true` opens a table for 2 to 4 qualified players with no bots. Each player is checked on create, on join, and again when the match starts. A table that fails the start check is closed.
+- **Score.** A finals match scores `(players - place) / (players - 1)`. The Donkey, a seat a bot took over, and anyone still holding cards at the time limit score 0.
+- **Title.** Closing the season awards it. A sole qualifier takes it unopposed. Otherwise it goes to the best average among those with at least five finals matches, then most first places, matches, and online points. Players level on all of these share it. If nobody has five matches, nobody gets it.
+
+`GET /api/v1/seasons/{season_id}/finals` reports a player's progress and the standings. `GET /api/v1/seasons/champions` lists title holders.
+
+[The seed check](scripts/check_story_seeds.py) estimates how often each chapter's deal can be won: `uv run python -m scripts.check_story_seeds black-clover-s1`.
+
 ### API and reconnect behavior
 
 Browse [Swagger UI](http://127.0.0.1:8000/docs) locally. The versioned [OpenAPI contract](docs/api/openapi.json) describes HTTP operations and schemas. The [AsyncAPI contract](docs/api/asyncapi.json) describes socket commands, acknowledgments, snapshots, and events.
@@ -97,12 +110,12 @@ For integration tests, migrate a disposable PostgreSQL database and set `TEST_PO
 <!-- scorecard:start -->
 # Offline evaluation scorecard
 
-Run `uv run python -m scripts.evaluate --check` to reproduce this report. The fixtures cover curated rules, deterministic native deals, localized commentary facts and seasonal progression. Run `uv run python -m scripts.evaluate --trace` for the public data from a seeded story duel.
+Run `uv run python -m scripts.evaluate --check` to reproduce this report. The fixtures cover curated rules, deterministic native deals, commentary facts and seasonal progression. Run `uv run python -m scripts.evaluate --trace` for the public data from a seeded story duel.
 
 | Evaluation | Passed | Total |
 | --- | ---: | ---: |
 | Coach source selection and abstention | 12 | 12 |
-| Strike commentary facts | 6 | 6 |
+| Strike commentary facts | 1 | 1 |
 | Native game completion and card conservation | 16 | 16 |
 | Awakening and grace period | 6 | 6 |
 | English and Japanese scene fallbacks | 6 | 6 |
@@ -114,13 +127,13 @@ Run `uv run python -m scripts.evaluate --check` to reproduce this report. The fi
 | --- | --- | --- |
 | Which card opens the first trick? | opening | opening |
 | Do we deal the whole deck? | opening | opening |
-| മലയാളത്തിൽ ഏസ് തുടക്കം? | opening | opening |
+| Ace aano thudakkam? | opening | opening |
 | Must I follow the led suit? | follow_suit | follow_suit |
 | What is Vettu? | vettu | vettu |
-| വെട്ട് എടുക്കുക? | vettu | vettu |
+| Vettiyal entha? | vettu | vettu |
 | What happens to a clean trick? | clean | clean |
 | How do I escape with an empty hand? | escape | escape |
-| അവസാനത്തെ കഴുത ആരാണ്? | escape | escape |
+| Avasanam aaranu kazhutha? | escape | escape |
 | How many seconds does a turn take? | timeout | timeout |
 | What is the capital of Norway? | no match | no match |
 | Recommend an avocado recipe | no match | no match |
@@ -129,11 +142,6 @@ Run `uv run python -m scripts.evaluate --check` to reproduce this report. The fi
 
 | Fixture | Expected | Actual |
 | --- | --- | --- |
-| ml | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
-| ta | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
-| hi | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
-| kn | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
-| te | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
 | en | vettu · 2, 4, 5 | vettu · 2, 4, 5 |
 
 ## Native game completion and card conservation

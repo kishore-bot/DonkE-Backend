@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.lobby.schemas.queue import Mode
 
@@ -25,6 +25,8 @@ class Room(BaseModel):
     server_now_ms: int | None = None
     game_id: UUID | None = None
     mode: Mode | None = None
+    # A season finals table: qualified players only, no bots.
+    finals: bool = False
     seats: list[Seat]
 
 
@@ -32,6 +34,13 @@ class RoomCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     capacity: int = Field(default=4, ge=2, le=5, strict=True)
+    finals: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def finals_table_size(self) -> RoomCreate:
+        if self.finals and self.capacity > 4:
+            raise ValueError("A finals table seats 2 to 4")
+        return self
 
 
 class ReadyRequest(BaseModel):

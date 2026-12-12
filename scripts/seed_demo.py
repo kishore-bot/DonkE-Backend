@@ -29,7 +29,7 @@ from app.modules.progression.services.seasons import lock_season_schedule
 from app.modules.social.services.friends import FriendsService
 
 DEMO_SUBJECTS: tuple[tuple[str, str, Language], ...] = (
-    ("donke-demo:v1:anila", "Demo Anila", "ml"),
+    ("donke-demo:v1:anila", "Demo Anila", "en"),
     ("donke-demo:v1:arun", "Demo Arun", "en"),
 )
 DEMO_SEASON = uuid5(NAMESPACE_URL, "urn:donke:demo:v1:season")

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
+from app.modules.progression.repositories.story_clears import cleared_chapters
 from app.modules.game.dto.story_pin import StoryPin
 from app.modules.progression.helpers.season_content import PACKS
 from app.modules.progression.models.season import Season
@@ -18,7 +19,6 @@ from app.modules.progression.schemas.content import CharacterPreview
 from app.modules.story.dto.chapter import Chapter
 from app.modules.story.helpers.chapters import CHAPTERS, OPENING_CHAPTER, chapter_for
 from app.modules.story.schemas.archive import ArchiveChapter, CollectionEntry
-from app.modules.story.services.chapters import cleared_chapters
 from app.modules.story.services.progression import progress_rows
 
 

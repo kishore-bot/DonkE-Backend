@@ -12,9 +12,7 @@ from app.modules.ai.services.gateway import Gateway
 
 
 async def reindex(gateway: Gateway, db: AsyncSession) -> int:
-    vectors = await gateway.embeddings(
-        [f"{rule.en} {rule.ml}" for rule in RULES], query=False
-    )
+    vectors = await gateway.embeddings([rule.en for rule in RULES], query=False)
     if vectors is None:
         raise AppError(503, "embedding_unavailable", "Rule embedding is unavailable")
     model = gateway.models.embedding

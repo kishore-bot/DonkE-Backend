@@ -34,7 +34,7 @@ async def ask(body: CoachRequest, player: CurrentPlayer, gateway: AI) -> CoachRe
     )
     rule = next((item for item in results if item.source == chosen), results[0])
     return CoachReply(
-        answer=rule.answer(language),
+        answer=rule.en,
         citation=rule.source,
         source="gemini_selected" if chosen else "rules",
     )

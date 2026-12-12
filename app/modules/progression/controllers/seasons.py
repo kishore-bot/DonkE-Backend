@@ -13,8 +13,10 @@ from app.modules.progression.schemas.content import (
     SelectCharacter,
 )
 from app.modules.progression.schemas.emotes import EmoteSelection, SeasonEmotes
+from app.modules.progression.schemas.finals import Champion, FinalsView
 from app.modules.progression.schemas.seasons import MySeason, Standing
-from app.modules.progression.services import seasons
+from app.modules.progression.models.season import Season
+from app.modules.progression.services import finals, seasons
 from app.modules.progression.services import squads as squads_service
 from app.modules.progression.services.emotes import season_emotes
 
@@ -108,6 +110,23 @@ async def choose_emote(
     response.headers["Cache-Control"] = "no-store"
     async with platform.sessions.begin() as db:
         return await season_emotes(db, season_id, player.profile.id, utc_now(), body)
+
+
+@router.get("/seasons/champions")
+async def champions(_: CurrentPlayer, platform: PlatformDep) -> list[Champion]:
+    async with platform.sessions() as db:
+        return await finals.champions(db)
+
+
+@router.get("/seasons/{season_id}/finals")
+async def season_finals(
+    season_id: UUID, player: CurrentPlayer, platform: PlatformDep, response: Response
+) -> FinalsView:
+    """The player's road to the season title and the finals standings."""
+    response.headers["Cache-Control"] = "no-store"
+    async with platform.sessions() as db:
+        season = await db.get(Season, season_id)
+        return await finals.view(db, season, player.profile.id, utc_now())
 
 
 @router.get("/seasons/{season_id}/board")

@@ -16,7 +16,7 @@ class Player(Base):
     online_setup_required: Mapped[bool] = mapped_column(server_default="false")
     online_character_id: Mapped[str | None] = mapped_column(String(40))
     online_character_season_id: Mapped[UUID | None]
-    language: Mapped[str] = mapped_column(String(2), server_default="ml")
+    language: Mapped[str] = mapped_column(String(2), server_default="en")
     mmr: Mapped[int] = mapped_column(server_default="1200")
     voice: Mapped[str | None] = mapped_column(String(20))
     active: Mapped[bool] = mapped_column(server_default="true")

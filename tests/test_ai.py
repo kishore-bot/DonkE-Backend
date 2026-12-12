@@ -54,7 +54,7 @@ class FakeProvider:
 
 
 def test_curated_native_rule_retrieval():
-    assert sources("വെട്ട്")[0].source == "vettu"
+    assert sources("vettiyal")[0].source == "vettu"
     assert sources("do tomatoes grow on trees") == []
 
 
@@ -91,30 +91,22 @@ def test_commentary_quota_is_shared_with_voice_and_does_not_limit_other_players(
 
 
 @pytest.mark.integration
-def test_coach_uses_localized_rules_and_no_match_messages(settings):
+def test_coach_understands_manglish_and_answers_in_english(settings):
     with TestClient(create_app(settings, TestGoogle())) as client:
         player = headers(sign_in(client))
-        for language, query in [
-            ("ta", "வெட்டு"),
-            ("hi", "वेट्टू"),
-            ("kn", "ವೆಟ್ಟು"),
-            ("te", "వెట్టు"),
-        ]:
-            assert (
-                client.patch(
-                    "/api/v1/auth/me", headers=player, json={"language": language}
-                ).status_code
-                == 200
-            )
-            response = client.post(
-                "/api/v1/coach/ask", headers=player, json={"question": query}
-            )
-            assert response.json()["citation"] == "vettu"
-            assert response.json()["answer"] == sources(query)[0].translations[language]
-            missing = client.post(
-                "/api/v1/coach/ask", headers=player, json={"question": "tomatoes"}
-            )
-            assert missing.json()["answer"] == NO_MATCH[language]
+        response = client.post(
+            "/api/v1/coach/ask", headers=player, json={"question": "vettiyal entha"}
+        )
+        assert response.json()["citation"] == "vettu"
+        assert response.json()["answer"] == sources("vettiyal")[0].en
+        missing = client.post(
+            "/api/v1/coach/ask", headers=player, json={"question": "tomatoes"}
+        )
+        assert missing.json()["answer"] == NO_MATCH["en"]
+        refused = client.patch(
+            "/api/v1/auth/me", headers=player, json={"language": "ml"}
+        )
+        assert refused.status_code == 422
 
 
 @pytest.mark.integration
@@ -211,7 +203,7 @@ def test_commentary_preserves_facts_and_voice_cache(settings):
         asyncio.run(archive())
         path = f"/api/v1/games/{game_id}/commentary/2"
         line = client.get(path, headers=user).json()
-        assert line["language"] == "ml"
+        assert line["language"] == "en"
         assert line["source"] == "script"
         assert "3" in line["text"]
         assert client.get(path + "/voice", headers=user).json() == {"status": "pending"}
@@ -378,8 +370,7 @@ def test_the_registry_swaps_ai_providers_without_touching_features():
 def test_timeout_rule_states_the_default_turn_length():
     seconds = f"{Settings(_env_file=None).turn_seconds:g}"
     rule = next(rule for rule in RULES if rule.source == "timeout")
-    for language in ("en", "ml", "ta", "hi", "kn", "te"):
-        assert seconds in rule.answer(language), language
+    assert seconds in rule.en
 
 
 def test_generation_quota_and_fallback_counter_retention(settings):

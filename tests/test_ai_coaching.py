@@ -66,18 +66,15 @@ def test_prompt_versions_track_their_text():
 def test_rewording_must_keep_facts_script_and_names():
     fact = "Move 7: you played K♠, but 3♥ was safer (80% vs 40%)."
     good = "Move 7 lesson: K♠ was risky here; 3♥ was the safer card (80% vs 40%)."
-    assert accepted(good, fact, "en", 40, ())
-    assert not accepted(good.replace("80%", "90%"), fact, "en", 40, ())
-    assert not accepted(good.replace("3♥", "4♥"), fact, "en", 40, ())
-    assert not accepted("നല്ല കളി " + good, fact, "en", 40, ())
-    assert not accepted(good, fact, "en", 5, ())
-    assert not accepted(good + " You idiot.", fact, "en", 40, ())
-    malayalam = "നീക്കം 7: K♠ അപകടമായിരുന്നു, 3♥ ആയിരുന്നു നല്ലത് (80% / 40%)."
-    assert accepted(malayalam, fact, "ml", 40, ())
-    assert not accepted(good, fact, "ml", 40, ())
+    assert accepted(good, fact, 40, ())
+    assert not accepted(good.replace("80%", "90%"), fact, 40, ())
+    assert not accepted(good.replace("3♥", "4♥"), fact, 40, ())
+    assert not accepted("നല്ല കളി " + good, fact, 40, ())
+    assert not accepted(good, fact, 5, ())
+    assert not accepted(good + " You idiot.", fact, 40, ())
     roast = "അനു is the Donkey with 9 cards!"
-    assert accepted(roast, "അനു picked up 9 cards", "en", 20, ("അനു",))
-    assert not accepted("Someone has 9 cards", "അനു has 9 cards", "en", 20, ("അനു",))
+    assert accepted(roast, "അനു picked up 9 cards", 20, ("അനു",))
+    assert not accepted("Someone has 9 cards", "അനു has 9 cards", 20, ("അനു",))
 
 
 def test_analysis_scores_real_choices_and_is_reproducible():

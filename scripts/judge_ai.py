@@ -39,8 +39,7 @@ JUDGE = (
     "language_ok is true only if the TIP is natural {language}.\n"
     "FACT: {fact}\nTIP: {tip}"
 )
-LANGUAGES = {"en": "English", "ml": "Malayalam", "ta": "Tamil", "hi": "Hindi"}
-LANGUAGES |= {"kn": "Kannada", "te": "Telugu"}
+LANGUAGES = {"en": "English"}
 
 
 class Verdict(BaseModel):

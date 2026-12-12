@@ -13,6 +13,8 @@ from app.modules.matches.schemas.results import MatchReplay
 from app.modules.matches.schemas.state import GameSeat, MatchState
 from app.modules.matches.services import settlement
 from app.modules.progression.helpers.season_content import PACKS
+from app.modules.progression.models.season import Season
+from app.modules.progression.services import finals
 from app.modules.progression.services.play_setup import (
     chosen_character,
     has_online_setup,
@@ -56,10 +58,20 @@ async def start_match(
                 else {}
             )
             players = await online_players(db, humans)
-            if any(
+            refused = any(
                 not has_online_setup(players.get(player_id), admission.season_id)
                 for player_id in humans
-            ):
+            )
+            if room.finals and not refused:
+                season = (
+                    await db.get(Season, admission.season_id)
+                    if admission.season_id
+                    else None
+                )
+                seated = [None if seat.bot else seat.player_id for seat in seats]
+                refused = not await finals.admits(db, season, seated, admitted_at)
+                admission = admission.model_copy(update={"finals": True})
+            if refused:
                 await repo.execute(
                     "start",
                     game_id,

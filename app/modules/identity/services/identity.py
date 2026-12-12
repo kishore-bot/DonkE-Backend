@@ -13,7 +13,7 @@ from app.modules.identity.models.player_session import PlayerSession
 from app.modules.identity.models.refresh_token import RefreshToken
 from app.modules.identity.repositories import players, sessions
 from app.modules.identity.schemas.auth import SessionTokens
-from app.modules.identity.schemas.profile import Language, Profile, ProfileUpdate
+from app.modules.identity.schemas.profile import Profile, ProfileUpdate
 
 
 class IdentityService:
@@ -150,9 +150,6 @@ class IdentityService:
             session = await sessions.locked_session(db, principal.session_id)
             if session is not None and session.revoked_at is None:
                 session.revoked_at = datetime.now(UTC)
-
-    async def set_language(self, principal: Principal, language: Language) -> Profile:
-        return await self.update_profile(principal, ProfileUpdate(language=language))
 
     async def update_profile(
         self, principal: Principal, body: ProfileUpdate

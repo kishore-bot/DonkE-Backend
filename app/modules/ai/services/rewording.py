@@ -26,7 +26,7 @@ async def reword(
     written = await gateway.write(prompt_id, text)
     await gateway.count(usage, f"prompt:{prompt.label}", 1)
     candidate = written.text.strip().strip('"') if written else ""
-    if written and accepted(candidate, fact, language, words, keep):
+    if written and accepted(candidate, fact, words, keep):
         await gateway.count(usage, f"{prompt_id}_ai", 1)
         return candidate, "gemini"
     if written:

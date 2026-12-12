@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-Language = Literal["ml", "ta", "hi", "kn", "te", "en"]
+Language = Literal["en"]
 
 
 # Curated Gemini TTS voices; each speaks every supported language.
@@ -19,11 +19,6 @@ VOICES: dict[VoiceId, tuple[str, str]] = {
 
 
 DEFAULT_VOICE: dict[Language, VoiceId] = {
-    "ml": "kore",
-    "ta": "leda",
-    "hi": "puck",
-    "kn": "aoede",
-    "te": "leda",
     "en": "puck",
 }
 
