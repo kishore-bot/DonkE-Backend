@@ -125,9 +125,9 @@ def test_identity_rotation_replay_and_independent_families(client):
     original, second_login = sign_in(client, subject), sign_in(client, subject)
     assert profile(client, original)["id"] == profile(client, second_login)["id"]
     updated = client.patch(
-        "/api/v1/auth/me", json={"language": "ta"}, headers=headers(original)
+        "/api/v1/auth/me", json={"voice": "leda"}, headers=headers(original)
     )
-    assert updated.json()["language"] == "ta"
+    assert updated.json()["voice"] == "leda"
 
     response = client.post(
         "/api/v1/auth/refresh", json={"refresh_token": original["refresh_token"]}
@@ -141,7 +141,7 @@ def test_identity_rotation_replay_and_independent_families(client):
     )
     assert replay.status_code == 401
     assert client.get("/api/v1/auth/me", headers=headers(refreshed)).status_code == 401
-    assert profile(client, second_login)["language"] == "ta"
+    assert profile(client, second_login)["voice"] == "leda"
     assert (
         client.post("/api/v1/auth/logout", headers=headers(second_login)).status_code
         == 204
@@ -262,7 +262,7 @@ def test_worker_publishes_private_ranked_lobby_with_bots(client, settings):
 
 
 def sample():
-    return Profile(id=uuid4(), display_name="Test player", language="ml", mmr=1200)
+    return Profile(id=uuid4(), display_name="Test player", language="en", mmr=1200)
 
 
 @pytest.mark.parametrize("sweep_first", [True, False])

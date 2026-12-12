@@ -505,6 +505,11 @@
       },
       "MatchAdmission": {
         "properties": {
+          "finals": {
+            "default": false,
+            "title": "Finals",
+            "type": "boolean"
+          },
           "pack_key": {
             "anyOf": [
               {

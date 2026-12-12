@@ -5,6 +5,8 @@ from app.core.platform import Platform
 from app.modules.identity.schemas.profile import Profile
 from app.modules.lobby.schemas.rooms import Room
 from app.modules.lobby.services.lobby import LobbyService
+from app.modules.progression.helpers.clock import utc_now
+from app.modules.progression.services import finals, seasons
 from app.modules.progression.services.play_setup import require_online_setup
 from app.modules.social.helpers.errors import missing
 from app.modules.social.helpers.moderation import pair
@@ -69,7 +71,10 @@ class RoomInviteService:
         if found is None:
             raise missing("invite_not_found")
         room_id, inviter = found
-        async with self.platform.sessions() as db:
+        async with self.platform.sessions.begin() as db:
             await ensure_not_blocked(db, profile.id, inviter)
             await require_online_setup(db, [profile.id])
-        return await self.lobby.room("join_room", profile, room_id)
+            now = utc_now()
+            season = await seasons.active_season(db, now)
+            finalist = await finals.is_finalist(db, season, profile.id, now)
+        return await self.lobby.room("join_room", profile, room_id, finalist=finalist)

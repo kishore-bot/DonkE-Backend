@@ -18,3 +18,5 @@ class SeasonPlayer(Base):
     points: Mapped[int] = mapped_column(server_default="0")
     bank: Mapped[int] = mapped_column(server_default="0")
     peak_mmr: Mapped[int] = mapped_column(server_default="0")
+    # Points from matches against people; story and solo play add none.
+    online_points: Mapped[int] = mapped_column(server_default="0")

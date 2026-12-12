@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.errors import AppError
 from app.core.platform import Platform
 from app.core.rate_limit import limit
+from app.modules.progression.repositories.story_clears import cleared_chapters
 from app.modules.ai.services.gateway import Gateway
 from app.modules.game.dto.story_pin import StoryPin
 from app.modules.game.helpers.seeded_duel import SeededDuel
@@ -28,7 +29,7 @@ from app.modules.story.dto.chapter import Chapter
 from app.modules.story.helpers.chapters import chapter_for
 from app.modules.story.helpers.rival import expert_search, rival_budget
 from app.modules.story.schemas.duel import StartDuel, StoryAttempt
-from app.modules.story.services.chapters import cleared_chapters, describe
+from app.modules.story.services.chapters import describe
 
 
 def story_attempt(

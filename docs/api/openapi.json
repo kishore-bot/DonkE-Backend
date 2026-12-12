@@ -785,6 +785,36 @@
         "title": "ChallengeLink",
         "type": "object"
       },
+      "Champion": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "player_id": {
+            "format": "uuid",
+            "title": "Player Id",
+            "type": "string"
+          },
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "season_id",
+          "title",
+          "player_id",
+          "display_name"
+        ],
+        "title": "Champion",
+        "type": "object"
+      },
       "ChapterView": {
         "properties": {
           "act": {
@@ -822,6 +852,16 @@
           "rival": {
             "title": "Rival",
             "type": "string"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "enum": [
@@ -1184,14 +1224,7 @@
       "Commentary": {
         "properties": {
           "language": {
-            "enum": [
-              "ml",
-              "ta",
-              "hi",
-              "kn",
-              "te",
-              "en"
-            ],
+            "const": "en",
             "title": "Language",
             "type": "string"
           },
@@ -1702,6 +1735,118 @@
           "events"
         ],
         "title": "EventBatch",
+        "type": "object"
+      },
+      "FinalsStanding": {
+        "properties": {
+          "average": {
+            "title": "Average",
+            "type": "number"
+          },
+          "champion": {
+            "title": "Champion",
+            "type": "boolean"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "firsts": {
+            "title": "Firsts",
+            "type": "integer"
+          },
+          "played": {
+            "title": "Played",
+            "type": "integer"
+          },
+          "player_id": {
+            "format": "uuid",
+            "title": "Player Id",
+            "type": "string"
+          },
+          "ranked": {
+            "title": "Ranked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "player_id",
+          "display_name",
+          "played",
+          "average",
+          "firsts",
+          "ranked",
+          "champion"
+        ],
+        "title": "FinalsStanding",
+        "type": "object"
+      },
+      "FinalsView": {
+        "properties": {
+          "chapters_cleared": {
+            "title": "Chapters Cleared",
+            "type": "integer"
+          },
+          "chapters_total": {
+            "title": "Chapters Total",
+            "type": "integer"
+          },
+          "closes_at": {
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "min_matches": {
+            "title": "Min Matches",
+            "type": "integer"
+          },
+          "online_points": {
+            "title": "Online Points",
+            "type": "integer"
+          },
+          "online_target": {
+            "title": "Online Target",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "opens_at": {
+            "format": "date-time",
+            "title": "Opens At",
+            "type": "string"
+          },
+          "qualified": {
+            "title": "Qualified",
+            "type": "boolean"
+          },
+          "standings": {
+            "items": {
+              "$ref": "#/components/schemas/FinalsStanding"
+            },
+            "title": "Standings",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "opens_at",
+          "closes_at",
+          "open",
+          "online_points",
+          "online_target",
+          "chapters_cleared",
+          "chapters_total",
+          "qualified",
+          "min_matches",
+          "standings"
+        ],
+        "title": "FinalsView",
         "type": "object"
       },
       "FlagUpdate": {
@@ -2259,6 +2404,11 @@
       },
       "MatchAdmission": {
         "properties": {
+          "finals": {
+            "default": false,
+            "title": "Finals",
+            "type": "boolean"
+          },
           "pack_key": {
             "anyOf": [
               {
@@ -2898,14 +3048,7 @@
       "PersonaLines": {
         "properties": {
           "language": {
-            "enum": [
-              "ml",
-              "ta",
-              "hi",
-              "kn",
-              "te",
-              "en"
-            ],
+            "const": "en",
             "title": "Language",
             "type": "string"
           },
@@ -3457,14 +3600,7 @@
             "type": "string"
           },
           "language": {
-            "enum": [
-              "ml",
-              "ta",
-              "hi",
-              "kn",
-              "te",
-              "en"
-            ],
+            "const": "en",
             "title": "Language",
             "type": "string"
           },
@@ -3505,14 +3641,7 @@
           "language": {
             "anyOf": [
               {
-                "enum": [
-                  "ml",
-                  "ta",
-                  "hi",
-                  "kn",
-                  "te",
-                  "en"
-                ],
+                "const": "en",
                 "type": "string"
               },
               {
@@ -4202,6 +4331,11 @@
             "title": "Capacity",
             "type": "integer"
           },
+          "finals": {
+            "default": false,
+            "title": "Finals",
+            "type": "boolean"
+          },
           "game_id": {
             "anyOf": [
               {
@@ -4314,6 +4448,11 @@
             "minimum": 2.0,
             "title": "Capacity",
             "type": "integer"
+          },
+          "finals": {
+            "default": false,
+            "title": "Finals",
+            "type": "boolean"
           }
         },
         "title": "RoomCreate",
@@ -5978,14 +6117,7 @@
         "properties": {
           "default_for": {
             "items": {
-              "enum": [
-                "ml",
-                "ta",
-                "hi",
-                "kn",
-                "te",
-                "en"
-              ],
+              "const": "en",
               "type": "string"
             },
             "title": "Default For",
@@ -12814,6 +12946,56 @@
         ]
       }
     },
+    "/api/v1/seasons/champions": {
+      "get": {
+        "operationId": "champions_api_v1_seasons_champions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Champion"
+                  },
+                  "title": "Response Champions Api V1 Seasons Champions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Champions",
+        "tags": [
+          "Progression"
+        ]
+      }
+    },
     "/api/v1/seasons/current": {
       "get": {
         "operationId": "current_api_v1_seasons_current_get",
@@ -13095,6 +13277,65 @@
           }
         ],
         "summary": "Claim Bonus",
+        "tags": [
+          "Progression"
+        ]
+      }
+    },
+    "/api/v1/seasons/{season_id}/finals": {
+      "get": {
+        "description": "The player's road to the season title and the finals standings.",
+        "operationId": "season_finals_api_v1_seasons__season_id__finals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Season Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Season Finals",
         "tags": [
           "Progression"
         ]

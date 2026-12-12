@@ -72,6 +72,10 @@ PACK_RIGS: dict[str, dict[str, str]] = {
 }
 
 
+# Packs that reuse another pack's bucket rigs instead of uploading copies.
+SHARED_RIGS = {"black-clover-s1": "royal-trials-v1"}
+
+
 # Every bundled key; the hourly media sweep must never delete these.
 PACK_KEYS: frozenset[str] = frozenset(
     key for assets in PACK_ASSETS.values() for key in assets.values()
@@ -87,5 +91,6 @@ def asset_path(pack_key: str, asset_id: str) -> str:
 
 
 def rig_path(pack_key: str, character_id: str) -> str | None:
-    asset_id = PACK_RIGS.get(pack_key, {}).get(character_id)
-    return asset_path(pack_key, asset_id) if asset_id else None
+    source = SHARED_RIGS.get(pack_key, pack_key)
+    asset_id = PACK_RIGS.get(source, {}).get(character_id)
+    return asset_path(source, asset_id) if asset_id else None

@@ -16,6 +16,7 @@ from app.modules.progression.models.season_player import SeasonPlayer
 from app.modules.progression.repositories.economy import credit, own, wallet_lock
 from app.modules.progression.schemas.content import CharacterSelection, SeasonManifest
 from app.modules.progression.schemas.seasons import SeasonCreate, SeasonInfo
+from app.modules.progression.services import finals
 
 
 async def active_season(db: AsyncSession, now: datetime) -> Season | None:
@@ -205,6 +206,7 @@ async def close_season(
         if row.peak_mmr >= 2200:
             await own(db, row.player_id, f"season:{season.id}:title")
             await own(db, row.player_id, f"season:{season.id}:frame")
+    await finals.crown(db, season)
     # The soft reset belongs at the season boundary. If a later season is
     # already running, resetting now would rewrite ratings players earned in
     # it, so the rewards are paid but the reset is skipped.

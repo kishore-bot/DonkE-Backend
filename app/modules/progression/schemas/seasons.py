@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from app.modules.progression.helpers.season_content import PACKS
+from app.modules.progression.helpers.season_content import PACKS, pack_days
 
 
 class SeasonCreate(BaseModel):
@@ -25,8 +25,11 @@ class SeasonCreate(BaseModel):
             start, end = (
                 value.astimezone(UTC) for value in (self.starts_at, self.ends_at)
             )
-            if start.time() != time.min or end - start != timedelta(days=21):
-                raise ValueError("Packed seasons need 21 days starting at UTC midnight")
+            days = pack_days(self.pack_key)
+            if start.time() != time.min or end - start != timedelta(days=days):
+                raise ValueError(
+                    f"Packed seasons need {days} days starting at UTC midnight"
+                )
         return self
 
 

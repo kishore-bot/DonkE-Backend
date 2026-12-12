@@ -21,16 +21,13 @@ from app.modules.story.helpers.replay import at_sequence, replay_summary
 
 def search_kazhutha_rules(question: str) -> list[dict[str, str]]:
     """Find curated rule passages relevant to a Kazhutha question."""
-    return [
-        {"source": rule.source, "en": rule.en, "ml": rule.ml}
-        for rule in sources(question[:400])
-    ]
+    return [{"source": rule.source, "en": rule.en} for rule in sources(question[:400])]
 
 
 def kazhutha_rule(source: str) -> dict[str, str]:
     """Look up a specific rule by the ID from a rules search."""
     rule = next((rule for rule in RULES if rule.source == source), None)
-    return {"source": rule.source, "en": rule.en, "ml": rule.ml} if rule else {}
+    return {"source": rule.source, "en": rule.en} if rule else {}
 
 
 def season_pack(pack_key: str) -> dict:

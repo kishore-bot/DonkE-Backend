@@ -14,10 +14,10 @@ def test_default_voice_follows_language_until_the_player_chooses():
     profile = Profile(
         id="00000000-0000-0000-0000-000000000001",
         display_name="A",
-        language="ml",
+        language="en",
         mmr=1200,
     )
-    assert profile.commentary_voice == DEFAULT_VOICE["ml"]
+    assert profile.commentary_voice == DEFAULT_VOICE["en"]
     assert profile.model_copy(update={"voice": "aoede"}).commentary_voice == "aoede"
     with pytest.raises(ValueError):
         ProfileUpdate()
@@ -50,7 +50,7 @@ def test_saved_voice_drives_commentary_audio_and_previews(settings, monkeypatch)
         player = headers(sign_in(client))
         options = client.get("/api/v1/voices", headers=player).json()
         assert {option["id"] for option in options} == {"kore", "puck", "leda", "aoede"}
-        assert [o["id"] for o in options if o["selected"]] == [DEFAULT_VOICE["ml"]]
+        assert [o["id"] for o in options if o["selected"]] == [DEFAULT_VOICE["en"]]
 
         assert (
             client.patch("/api/v1/auth/me", json={}, headers=player).status_code == 422
@@ -58,7 +58,7 @@ def test_saved_voice_drives_commentary_audio_and_previews(settings, monkeypatch)
         updated = client.patch(
             "/api/v1/auth/me", json={"voice": "aoede"}, headers=player
         )
-        assert updated.json()["voice"] == "aoede" and updated.json()["language"] == "ml"
+        assert updated.json()["voice"] == "aoede" and updated.json()["language"] == "en"
         assert (
             client.patch(
                 "/api/v1/auth/me", json={"voice": "robot"}, headers=player
@@ -76,6 +76,12 @@ def test_saved_voice_drives_commentary_audio_and_previews(settings, monkeypatch)
         assert preview.status_code == 200
         assert used == ["aoede", "puck", "leda"]
 
+        assert (
+            client.patch(
+                "/api/v1/auth/me", json={"language": "ml"}, headers=player
+            ).status_code
+            == 422
+        )
         language = client.patch(
             "/api/v1/auth/me", json={"language": "en"}, headers=player
         )

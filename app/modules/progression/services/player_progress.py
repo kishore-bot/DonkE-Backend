@@ -18,6 +18,7 @@ from app.modules.progression.helpers.catalog import (
     TIERS,
     active_perks,
 )
+from app.modules.progression.helpers.season_content import pack_weeks
 from app.modules.progression.models.achievement import Achievement
 from app.modules.progression.models.player_stats import PlayerStats
 from app.modules.progression.models.season import Season
@@ -104,7 +105,7 @@ class SeasonProgressService:
                         claimed=f"bonus:{season.id}:{player}:{tier}" in refs,
                     )
                     for tier, (needed, slot) in BONUS_TRACK.items()
-                    if season.pack_key is None or needed <= 3
+                    if season.pack_key is None or needed <= pack_weeks(season.pack_key)
                 ],
                 weekly=[
                     ChallengeView(

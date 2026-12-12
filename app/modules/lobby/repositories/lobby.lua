@@ -394,6 +394,7 @@ if op == 'create_room' then
     local room = {
         id = input.room_id, host_id = input.player, capacity = input.capacity,
         seats = {new_seat(input.player, input.name, false, false)},
+        finals = input.finals,
     }
     save_room(room)
     return room_response(room)
@@ -414,6 +415,7 @@ if op == 'join_room' then
         return failure('room_not_found')
     end
     if member then return failure('player_busy') end
+    if room.finals and not input.finalist then return failure('finalists_only') end
     if ready_locked(room) then return failure('room_locked') end
     if #room.seats >= room.capacity then return failure('room_full') end
     table.insert(room.seats, new_seat(input.player, input.name, false, false))

@@ -22,20 +22,6 @@ def digest(text: str) -> str:
 
 LANGUAGE_NAMES: dict[Language, str] = {
     "en": "English",
-    "ml": "Malayalam",
-    "ta": "Tamil",
-    "hi": "Hindi",
-    "kn": "Kannada",
-    "te": "Telugu",
-}
-
-
-SCRIPTS: dict[Language, tuple[int, int]] = {
-    "ml": (0x0D00, 0x0D7F),
-    "ta": (0x0B80, 0x0BFF),
-    "hi": (0x0900, 0x097F),
-    "kn": (0x0C80, 0x0CFF),
-    "te": (0x0C00, 0x0C7F),
 }
 
 
@@ -102,13 +88,8 @@ def numbers(text: str) -> list[str]:
     return sorted(_NUMBER.findall(text))
 
 
-def in_script(text: str, language: Language) -> bool:
-    letters = [character for character in text if character.isalpha()]
-    if language == "en":
-        return all(character.isascii() for character in letters)
-    low, high = SCRIPTS[language]
-    native = sum(low <= ord(character) <= high for character in letters)
-    return bool(letters) and native / len(letters) >= 0.6
+def in_english(text: str) -> bool:
+    return all(c.isascii() for c in text if c.isalpha())
 
 
 def strip(text: str, names: tuple[str, ...]) -> str:
@@ -118,9 +99,7 @@ def strip(text: str, names: tuple[str, ...]) -> str:
     return text
 
 
-def accepted(
-    text: str, fact: str, language: Language, words: int, keep: tuple[str, ...]
-) -> bool:
+def accepted(text: str, fact: str, words: int, keep: tuple[str, ...]) -> bool:
     return (
         bool(text)
         and len(text.split()) <= words
@@ -129,6 +108,6 @@ def accepted(
         and numbers(text) == numbers(fact)
         and sorted(_CARD.findall(text)) == sorted(_CARD.findall(fact))
         and all(name in text for name in keep)
-        and in_script(strip(text, keep), language)
+        and in_english(strip(text, keep))
         and not _FILTER.contains(text)
     )
