@@ -11,6 +11,8 @@ class Seat(BaseModel):
     display_name: str
     ready: bool
     bot: bool
+    # The player's online character; None for bots and for older stored rooms.
+    character_id: str | None = None
 
 
 class Room(BaseModel):

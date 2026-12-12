@@ -121,7 +121,10 @@ def has_online_setup(player: Player | None, season_id: UUID | None) -> bool:
     )
 
 
-async def require_online_setup(db: AsyncSession, player_ids: list[UUID]) -> None:
+async def require_online_setup(
+    db: AsyncSession, player_ids: list[UUID]
+) -> dict[UUID, str | None]:
+    """Refuse unfinished setups; return each player's current online character."""
     await lock_season_schedule(db, read=True)
     season = await active_season(db, datetime.now(UTC))
     season_id = season.id if season else None
@@ -134,3 +137,7 @@ async def require_online_setup(db: AsyncSession, player_ids: list[UUID]) -> None
         if len(player_ids) > 1:
             message = "Everyone in the party must complete their online setup before queueing."
         raise AppError(409, "online_setup_required", message)
+    return {
+        player_id: chosen_character(players[player_id], season_id)
+        for player_id in player_ids
+    }

@@ -4829,6 +4829,17 @@
             "title": "Bot",
             "type": "boolean"
           },
+          "character_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"

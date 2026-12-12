@@ -140,12 +140,12 @@ def choose(game: OnlineGame, seat: int, bot: GameSeat, seed: int) -> str:
 
 PERSONA_FLAVOR: dict[Persona, dict[str, str]] = {
     "thug": {
-        "cut": "Vettu! Take the whole pile, friend.",
+        "cut": "Strike! Take the whole pile, friend.",
         "picked": "You think this scares me? I eat piles for breakfast.",
         "escaped": "Out! The Thug leaves no trace.",
     },
     "professor": {
-        "cut": "A textbook Vettu. Please take notes.",
+        "cut": "A textbook Strike. Please take notes.",
         "picked": "An instructive setback. Noted.",
         "escaped": "Escaped, exactly as calculated.",
     },

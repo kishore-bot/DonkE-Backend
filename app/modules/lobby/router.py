@@ -20,12 +20,17 @@ async def create_room(
     body: RoomCreate, player: CurrentPlayer, lobby: Lobby, platform: PlatformDep
 ) -> Room:
     async with platform.sessions.begin() as db:
-        await require_online_setup(db, [player.profile.id])
+        characters = await require_online_setup(db, [player.profile.id])
         if body.finals:
             now = utc_now()
             season = await seasons.active_season(db, now)
             await finals.require_finalist(db, season, player.profile.id, now)
-    return await lobby.create_room(player.profile, body.capacity, finals=body.finals)
+    return await lobby.create_room(
+        player.profile,
+        body.capacity,
+        finals=body.finals,
+        character=characters[player.profile.id],
+    )
 
 
 @rooms.get("/{room_id}")
@@ -38,11 +43,17 @@ async def join_room(
     room_id: UUID, player: CurrentPlayer, lobby: Lobby, platform: PlatformDep
 ) -> Room:
     async with platform.sessions.begin() as db:
-        await require_online_setup(db, [player.profile.id])
+        characters = await require_online_setup(db, [player.profile.id])
         now = utc_now()
         season = await seasons.active_season(db, now)
         finalist = await finals.is_finalist(db, season, player.profile.id, now)
-    return await lobby.room("join_room", player.profile, room_id, finalist=finalist)
+    return await lobby.room(
+        "join_room",
+        player.profile,
+        room_id,
+        finalist=finalist,
+        character=characters[player.profile.id],
+    )
 
 
 @rooms.put("/{room_id}/ready", dependencies=PlayerWrites)
@@ -76,8 +87,10 @@ async def queue(
     body: QueueRequest, player: CurrentPlayer, lobby: Lobby, platform: PlatformDep
 ) -> QueueStatus:
     async with platform.sessions.begin() as db:
-        await require_online_setup(db, [player.profile.id])
-    return await lobby.join_queue(player.profile, body.mode)
+        characters = await require_online_setup(db, [player.profile.id])
+    return await lobby.join_queue(
+        player.profile, body.mode, characters[player.profile.id]
+    )
 
 
 @matchmaking.get("/status")

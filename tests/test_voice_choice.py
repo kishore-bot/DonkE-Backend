@@ -39,7 +39,7 @@ def test_saved_voice_drives_commentary_audio_and_previews(settings, monkeypatch)
             return "pending"
 
     async def line(gateway, game_id, player_id, sequence, language):
-        return Commentary(language=language, text="Vettu!", source="script"), True
+        return Commentary(language=language, text="Strike!", source="script"), True
 
     monkeypatch.setattr(ai_router, "Voice", RecordingVoice)
     monkeypatch.setattr(ai_router, "line", line)
