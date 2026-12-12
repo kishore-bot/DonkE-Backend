@@ -1423,6 +1423,32 @@
         "title": "DailyLoginReward",
         "type": "object"
       },
+      "DailyMatchCoins": {
+        "properties": {
+          "earned": {
+            "minimum": 0.0,
+            "title": "Earned",
+            "type": "integer"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "earned",
+          "limit",
+          "resets_at"
+        ],
+        "title": "DailyMatchCoins",
+        "type": "object"
+      },
       "Dashboard": {
         "properties": {
           "active_games": {
@@ -6365,6 +6391,16 @@
           "coins": {
             "title": "Coins",
             "type": "integer"
+          },
+          "daily_match_coins": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyMatchCoins"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

@@ -11,15 +11,25 @@ from app.modules.progression.helpers.catalog import (
     in_window,
     window_end,
 )
-from app.modules.progression.helpers.clock import utc_now
+from app.modules.progression.helpers.clock import (
+    DAILY_MATCH_COIN_LIMIT,
+    utc_day_bounds,
+    utc_now,
+)
 from app.modules.progression.models.cosmetic import Cosmetic
 from app.modules.progression.models.wallet import Wallet
 from app.modules.progression.repositories.economy import (
     credit,
+    match_coins_awarded,
     own,
     wallet_lock,
 )
-from app.modules.progression.schemas.store import CatalogItem, DailyLoginReward
+from app.modules.progression.schemas.store import (
+    CatalogItem,
+    DailyLoginReward,
+    DailyMatchCoins,
+    WalletView,
+)
 
 DAILY_LOGIN_COINS = 10
 
@@ -62,6 +72,20 @@ class StoreService:
         async with self.platform.sessions() as db:
             value = await db.get(Wallet, player)
             return value.coins if value else 0
+
+    async def wallet(self, player: UUID) -> WalletView:
+        day_start, day_end = utc_day_bounds(utc_now())
+        async with self.platform.sessions() as db:
+            value = await db.get(Wallet, player)
+            awarded = await match_coins_awarded(db, player, day_start, day_end)
+        return WalletView(
+            coins=value.coins if value else 0,
+            daily_match_coins=DailyMatchCoins(
+                earned=min(awarded, DAILY_MATCH_COIN_LIMIT),
+                limit=DAILY_MATCH_COIN_LIMIT,
+                resets_at=day_end,
+            ),
+        )
 
     async def claim_daily_login(self, player: UUID) -> DailyLoginReward:
         async with self.platform.sessions.begin() as db:

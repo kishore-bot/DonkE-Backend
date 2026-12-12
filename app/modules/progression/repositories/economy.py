@@ -20,6 +20,20 @@ async def wallet_lock(db: AsyncSession, player: UUID) -> Wallet:
     return wallet
 
 
+async def match_coins_awarded(
+    db: AsyncSession, player: UUID, day_start: datetime, day_end: datetime
+) -> int:
+    total = await db.scalar(
+        select(func.coalesce(func.sum(CoinLedger.amount), 0)).where(
+            CoinLedger.player_id == player,
+            CoinLedger.kind == "match",
+            CoinLedger.created_at >= day_start,
+            CoinLedger.created_at < day_end,
+        )
+    )
+    return int(total or 0)
+
+
 async def credit(
     db: AsyncSession,
     wallet: Wallet,

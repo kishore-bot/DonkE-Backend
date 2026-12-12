@@ -1,10 +1,17 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class DailyMatchCoins(BaseModel):
+    earned: int = Field(ge=0)
+    limit: int = Field(ge=1)
+    resets_at: datetime
 
 
 class WalletView(BaseModel):
     coins: int
+    daily_match_coins: DailyMatchCoins | None = None
 
 
 class DailyLoginReward(BaseModel):

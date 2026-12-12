@@ -113,7 +113,7 @@ def test_gifts_from_prior_acts_remain_claimable_during_packed_season_grace(
         bonus = path + "/bonus/1/claim"
         assert client.post(bonus, headers=auth).json() == {"credited": True}
         assert client.post(bonus, headers=auth).json() == {"credited": False}
-        assert client.get("/api/v1/store/wallet", headers=auth).json() == {"coins": 15}
+        assert client.get("/api/v1/store/wallet", headers=auth).json()["coins"] == 15
         claim_rows = client.get(inbox, headers=auth).json()[0]["gifts"]
         assert all(row["claimed"] for row in claim_rows if row["act"] in (1, 3))
         assert next(row for row in claim_rows if row["kind"] == "bonus")["claimed"]
@@ -222,9 +222,7 @@ def test_squad_roster_is_frozen_and_story_clear_and_gift_are_idempotent(
         claimed = client.post(path + "/claim", headers=leader).json()
         assert claimed["claimed"] and not claimed["can_claim"]
         assert client.post(path + "/claim", headers=leader).json() == claimed
-        assert client.get("/api/v1/store/wallet", headers=leader).json() == {
-            "coins": 80
-        }
+        assert client.get("/api/v1/store/wallet", headers=leader).json()["coins"] == 80
         frame = f"squad:{season.id}:frame"
         assert (
             client.put(f"/api/v1/store/{frame}/equip", headers=leader).status_code
