@@ -17,7 +17,7 @@ Sku = Annotated[str, Path(min_length=1, max_length=80)]
 
 @router.get("/store/wallet")
 async def balance(player: CurrentPlayer, progress: Store) -> WalletView:
-    return WalletView(coins=await progress.balance(player.profile.id))
+    return await progress.wallet(player.profile.id)
 
 
 @router.post("/store/daily-login", dependencies=PlayerWrites)
@@ -35,7 +35,9 @@ async def inventory(player: CurrentPlayer, progress: Store) -> list[str]:
     return await progress.inventory(player.profile.id)
 
 
-@router.post("/store/{sku}/buy", dependencies=PlayerWrites)
+@router.post(
+    "/store/{sku}/buy", dependencies=PlayerWrites, response_model_exclude_none=True
+)
 async def buy(sku: Sku, player: CurrentPlayer, progress: Store) -> WalletView:
     return WalletView(coins=await progress.buy(player.profile.id, sku))
 

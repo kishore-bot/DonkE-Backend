@@ -167,7 +167,7 @@ def test_season_ledger_store_and_close_are_idempotent(client, settings):
 
     asyncio.run(settle_matches())
     # 100 capped match coins + First Escape (20) + First Crown (25).
-    assert client.get("/api/v1/store/wallet", headers=user).json() == {"coins": 145}
+    assert client.get("/api/v1/store/wallet", headers=user).json()["coins"] == 145
     buy = "/api/v1/store/monsoon_back/buy"
     assert client.post(buy, headers=user).json() == {"coins": 85}
     assert client.post(buy, headers=user).json() == {"coins": 85}
@@ -203,7 +203,7 @@ def test_season_ledger_store_and_close_are_idempotent(client, settings):
         == closed.json()
     )
     assert profile(client, token)["mmr"] == 1330
-    assert client.get("/api/v1/store/wallet", headers=user).json() == {"coins": 211}
+    assert client.get("/api/v1/store/wallet", headers=user).json()["coins"] == 211
     assert (
         client.get(f"/api/v1/seasons/{season_id}/board", headers=user).json()[0][
             "peak_mmr"

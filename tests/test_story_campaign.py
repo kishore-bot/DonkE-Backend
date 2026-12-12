@@ -168,9 +168,10 @@ def test_story_campaign_recovers_moves_and_result_across_api_instances(
             cleared = finish(resumed_result, finale, caps(finale))
             assert settle(resumed_result, auth, cleared)["points"] == 55
             assert states(resumed_result, auth) == ["cleared"] * 3
-            assert resumed_result.get("/api/v1/store/wallet", headers=auth).json() == {
-                "coins": 70
-            }
+            assert (
+                resumed_result.get("/api/v1/store/wallet", headers=auth).json()["coins"]
+                == 70
+            )
 
             async def expire():
                 async with (

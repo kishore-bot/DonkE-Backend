@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,15 +14,19 @@ from app.modules.progression.helpers.catalog import (
     bank_share,
     boosted_coins,
 )
+from app.modules.progression.helpers.clock import DAILY_MATCH_COIN_LIMIT, utc_day_bounds
 from app.modules.progression.models.achievement import Achievement
-from app.modules.progression.models.coin_ledger import CoinLedger
 from app.modules.progression.models.player_stats import PlayerStats
 from app.modules.progression.models.season import Season
 from app.modules.progression.models.season_day import SeasonDay
 from app.modules.progression.models.season_player import SeasonPlayer
 from app.modules.progression.models.wallet import Wallet
 from app.modules.progression.models.weekly_player import WeeklyPlayer
-from app.modules.progression.repositories.economy import credit, wallet_lock
+from app.modules.progression.repositories.economy import (
+    credit,
+    match_coins_awarded,
+    wallet_lock,
+)
 from app.modules.progression.schemas.analytics import MatchAnalytics, SeatStats
 from app.modules.progression.services.skill_updates import update_skills
 
@@ -86,8 +90,7 @@ async def on_match(
     )
     # Match ratings already changed in this transaction.
     entrants = await profiles(db, [player for player, _ in eligible]) if season else {}
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    next_midnight = midnight + timedelta(days=1)
+    day_start, day_end = utc_day_bounds(now)
     decided = analytics.outcome.get("reason") in {"donkey", "all_safe"}
     season_time = (
         min(now, season.ends_at - timedelta(microseconds=1)) if season else now
@@ -106,16 +109,10 @@ async def on_match(
             else None
         )
         perks = active_perks(progress.points) if progress else set()
-        awarded = await db.scalar(
-            select(func.coalesce(func.sum(CoinLedger.amount), 0)).where(
-                CoinLedger.player_id == player,
-                CoinLedger.kind == "match",
-                CoinLedger.created_at >= midnight,
-                CoinLedger.created_at < next_midnight,
-            )
-        )
+        awarded = await match_coins_awarded(db, player, day_start, day_end)
         amount = min(
-            boosted_coins(10 + 5 * escaped, perks), max(0, 100 - (awarded or 0))
+            boosted_coins(10 + 5 * escaped, perks),
+            max(0, DAILY_MATCH_COIN_LIMIT - awarded),
         )
         if amount and not await credit(
             db,

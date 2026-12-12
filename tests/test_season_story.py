@@ -228,7 +228,7 @@ def test_seeded_story_call_first_clear_and_final_form(client, settings, monkeypa
                 "coins": 20,
                 "points": 40,
             }
-        assert client.get("/api/v1/store/wallet", headers=auth).json() == {"coins": 20}
+        assert client.get("/api/v1/store/wallet", headers=auth).json()["coins"] == 20
         assert client.get(f"{base}/story", headers=auth).json()["points"] == 40
         assert client.get(f"{base}/story", headers=auth).json()["missing"] == [
             "earn_points"
