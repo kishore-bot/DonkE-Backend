@@ -12,7 +12,7 @@ from app.modules.matches.repositories.matches import MatchConflict, MatchReposit
 from app.modules.matches.schemas.results import MatchReplay
 from app.modules.matches.schemas.state import GameSeat, MatchState
 from app.modules.matches.services import settlement
-from app.modules.progression.helpers.season_content import PACKS
+from app.modules.progression.helpers.season_content import HEROES, PACKS
 from app.modules.progression.models.season import Season
 from app.modules.progression.services import finals
 from app.modules.progression.services.play_setup import (
@@ -82,7 +82,9 @@ async def start_match(
                 )
                 return None
             pack = PACKS.get(admission.pack_key) if admission.pack_key else None
-            names = {item.id: item.name for item in pack.cast} if pack else {}
+            names = {
+                item.id: item.name for item in (*(pack.cast if pack else ()), *HEROES)
+            }
             for seat in seats:
                 if seat.player_id and seat.player_id in players and not seat.bot:
                     seat.character_id = chosen_character(

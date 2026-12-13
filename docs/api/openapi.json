@@ -895,6 +895,11 @@
       },
       "CharacterPreview": {
         "properties": {
+          "free": {
+            "default": false,
+            "title": "Free",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"

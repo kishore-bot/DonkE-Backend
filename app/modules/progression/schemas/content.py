@@ -15,6 +15,8 @@ class CharacterPreview(BaseModel):
     title: str
     stage_theme: Literal["crimson", "tempest"]
     model_url: str
+    # Free heroes belong to every player; no purchase or unlock is needed.
+    free: bool = False
 
 
 class SeasonPack(BaseModel):
