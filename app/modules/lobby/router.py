@@ -7,11 +7,13 @@ from app.modules.identity.dependencies import CurrentPlayer, PlayerWrites
 from app.modules.lobby.dependencies import Lobby
 from app.modules.lobby.schemas.queue import QueueRequest, QueueStatus
 from app.modules.lobby.schemas.rooms import ReadyRequest, Room, RoomCreate
+from app.modules.lobby.services.rematch import finished_table
 from app.modules.progression.helpers.clock import utc_now
 from app.modules.progression.services import finals, seasons
 from app.modules.progression.services.play_setup import require_online_setup
 
 rooms = APIRouter(prefix="/api/v1/rooms", tags=["Rooms"])
+rematches = APIRouter(prefix="/api/v1/games", tags=["Rooms"])
 matchmaking = APIRouter(prefix="/api/v1/matchmaking", tags=["Matchmaking"])
 
 
@@ -101,3 +103,30 @@ async def queue_status(player: CurrentPlayer, lobby: Lobby) -> QueueStatus:
 @matchmaking.post("/cancel", dependencies=PlayerWrites)
 async def cancel_queue(player: CurrentPlayer, lobby: Lobby) -> QueueStatus:
     return await lobby.cancel_queue(player.profile)
+
+
+@rematches.post("/{game_id}/rematch", dependencies=PlayerWrites)
+async def rematch(
+    game_id: UUID, player: CurrentPlayer, lobby: Lobby, platform: PlatformDep
+) -> Room:
+    """Ask for a rematch with the humans of a finished match. The first call
+    opens the rematch room; the others join it. Poll GET /rooms/{id} to see who
+    has taken a seat."""
+    table = await finished_table(platform, game_id, player.profile.id)
+    finalist = False
+    async with platform.sessions.begin() as db:
+        characters = await require_online_setup(db, [player.profile.id])
+        if table.finals:
+            now = utc_now()
+            season = await seasons.active_season(db, now)
+            await finals.require_finalist(db, season, player.profile.id, now)
+            finalist = True
+    return await lobby.rematch(
+        player.profile,
+        game_id,
+        capacity=table.capacity,
+        mode=table.mode,
+        finals=table.finals,
+        finalist=finalist,
+        character=characters[player.profile.id],
+    )

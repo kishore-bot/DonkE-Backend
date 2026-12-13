@@ -49,6 +49,20 @@ CATALOG = {
         "Bulls\u2019 Workshop", "card_skin", 90
     ),
     "golden_dawn_daybreak_skin": CatalogProduct("Dawn Ledger", "card_skin", 95),
+    # Suit crests and Donkey emotes. Emote SKUs end in ":emote" so the table
+    # ownership check accepts them once bought.
+    "cardback-crest-spade": CatalogProduct("Spade Crest", "card_back", 50),
+    "cardback-crest-heart": CatalogProduct("Heart Crest", "card_back", 150),
+    "cardback-crest-diamond": CatalogProduct("Diamond Crest", "card_back", 150),
+    "cardback-crest-club": CatalogProduct("Club Crest", "card_back", 150),
+    "donkey-laugh:emote": CatalogProduct("Donkey Laugh", "emote", 60),
+    "donkey-cry:emote": CatalogProduct("Donkey Cry", "emote", 60),
+    "donkey-angry:emote": CatalogProduct("Donkey Angry", "emote", 60),
+    "donkey-thumbsup:emote": CatalogProduct("Donkey Thumbsup", "emote", 60),
+    "donkey-shock:emote": CatalogProduct("Donkey Shock", "emote", 60),
+    "donkey-sleep:emote": CatalogProduct("Donkey Sleep", "emote", 60),
+    "donkey-cool:emote": CatalogProduct("Donkey Cool", "emote", 60),
+    "donkey-gg:emote": CatalogProduct("Donkey GG", "emote", 60),
 }
 
 

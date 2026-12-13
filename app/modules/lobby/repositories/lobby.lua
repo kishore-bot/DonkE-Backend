@@ -431,6 +431,41 @@ if op == 'create_room' then
     return room_response(room)
 end
 
+if op == 'rematch' then
+    -- One shared room per finished game: the first caller creates it, the rest join.
+    local pointer = read('rematch', input.game_id)
+    local existing = pointer and live_room(pointer)
+    if existing then
+        local seated = room_seat(existing, input.player)
+        if seated and matching_id(membership(input.player), 'room', existing.id) then
+            return room_response(existing)
+        end
+        if existing.game_id or existing.status == 'playing' then return failure('rematch_started') end
+        if member then return failure('player_busy') end
+        if existing.finals and not input.finalist then return failure('finalists_only') end
+        if ready_locked(existing) then return failure('room_locked') end
+        if seated then
+            -- Left earlier and is back: the seat is already counted.
+        elseif #existing.seats >= existing.capacity then
+            return failure('room_full')
+        else
+            table.insert(existing.seats, new_seat(input.player, input.name, false, false, input.character))
+        end
+        save_room(existing)
+        return room_response(existing)
+    end
+    if member then return failure('player_busy') end
+    if read('room', input.room_id) then return failure('id_collision') end
+    local room = {
+        id = input.room_id, host_id = input.player, capacity = input.capacity,
+        seats = {new_seat(input.player, input.name, false, false, input.character)},
+        finals = input.finals, mode = input.mode,
+    }
+    save_room(room)
+    write('rematch', input.game_id, room.id, input.room_ttl)
+    return room_response(room)
+end
+
 if op == 'leave_room' and not matching_id(member, 'room', input.room_id) then
     return cjson.encode({})
 end

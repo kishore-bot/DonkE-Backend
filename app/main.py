@@ -35,7 +35,7 @@ from app.modules.game.router import router as practice_router
 from app.modules.game.services.practice import PracticeService
 from app.modules.identity.router import router as identity_router
 from app.modules.identity.services.google import GoogleIdentity, GoogleVerifier
-from app.modules.lobby.router import matchmaking, rooms
+from app.modules.lobby.router import matchmaking, rematches, rooms
 from app.modules.matches.router import router as matches_router
 from app.modules.matches.schemas.health import OnlineHealth
 from app.modules.matches.services.health import online_health
@@ -119,6 +119,7 @@ def create_app(
         identity_router,
         rooms,
         matchmaking,
+        rematches,
         admin_router,
         console_router,
         matches_router,
