@@ -32,6 +32,7 @@ ERRORS = {
     "matchmade_room": (409, "The lobby is managed by matchmaking"),
     "host_required": (403, "Only the host can remove a seat"),
     "cannot_kick_self": (422, "Use leave to give up your own seat"),
+    "rematch_started": (409, "That rematch has already started"),
     "id_collision": (503, "Could not allocate a lobby resource. Try again"),
 }
 
@@ -97,6 +98,30 @@ class LobbyService:
             uuid4(),
             capacity=capacity,
             finals=finals,
+            character=character,
+        )
+
+    async def rematch(
+        self,
+        player: Profile,
+        game_id: UUID,
+        *,
+        capacity: int,
+        mode: Mode | None,
+        finals: bool,
+        finalist: bool,
+        character: str | None,
+    ) -> Room:
+        """Create or join the one rematch room of a finished game."""
+        return await self.room(
+            "rematch",
+            player,
+            uuid4(),
+            game_id=str(game_id),
+            capacity=capacity,
+            mode=mode,
+            finals=finals,
+            finalist=finalist,
             character=character,
         )
 

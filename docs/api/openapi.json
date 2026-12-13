@@ -10966,6 +10966,65 @@
         ]
       }
     },
+    "/api/v1/games/{game_id}/rematch": {
+      "post": {
+        "description": "Ask for a rematch with the humans of a finished match. The first call\nopens the rematch room; the others join it. Poll GET /rooms/{id} to see who\nhas taken a seat.",
+        "operationId": "rematch_api_v1_games__game_id__rematch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Room"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PlayerAccess": []
+          }
+        ],
+        "summary": "Rematch",
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
     "/api/v1/games/{game_id}/replay": {
       "get": {
         "description": "Public events of a finished match. The opening deal is never sent.",
