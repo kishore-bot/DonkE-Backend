@@ -116,3 +116,24 @@ def pack_days(key: str) -> int:
 def pack_weeks(key: str) -> int:
     """Weeks in a packed season, and so the most streak stars it can give."""
     return pack_days(key) // 7
+
+
+# Original playable heroes, free for every player and independent of any season pack.
+def hero(id: str, name: str, title: str, theme: Literal["crimson", "tempest"]):
+    return CharacterPreview(
+        id=id,
+        name=name,
+        title=title,
+        stage_theme=theme,
+        model_url=f"/models/{theme}-rig-v1.glb",
+        free=True,
+    )
+
+
+HEROES = (
+    hero("spade-shadow", "Spade Shadow", "Shadow grimoire knight", "tempest"),
+    hero("heart-flame", "Heart Flame", "Flame duelist", "crimson"),
+    hero("diamond-crystal", "Diamond Crystal", "Crystal mage", "tempest"),
+    hero("club-thorn", "Club Thorn", "Thorn ranger", "crimson"),
+)
+HERO_IDS = frozenset(item.id for item in HEROES)

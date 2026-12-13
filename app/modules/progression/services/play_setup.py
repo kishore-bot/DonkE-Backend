@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError
 from app.modules.identity.models.player import Player
 from app.modules.identity.schemas.play_setup import PlaySetup, SavePlaySetup
-from app.modules.progression.helpers.season_content import PACKS
+from app.modules.progression.helpers.season_content import HERO_IDS, HEROES, PACKS
 from app.modules.progression.models.season import Season
 from app.modules.progression.services.seasons import active_season, lock_season_schedule
 
@@ -47,13 +47,13 @@ ONLINE_ROSTER = frozenset(
 
 def season_cast(season: Season | None):
     pack = PACKS.get(season.pack_key) if season and season.pack_key else None
-    return pack.cast if pack else ()
+    return (*(pack.cast if pack else ()), *HEROES)
 
 
 def chosen_character(player: Player, season_id: UUID | None) -> str | None:
     if player.online_character_season_id == season_id:
         return player.online_character_id
-    if season_id is None and player.online_character_id in ONLINE_ROSTER:
+    if season_id is None and player.online_character_id in ONLINE_ROSTER | HERO_IDS:
         return player.online_character_id
     return None
 
@@ -75,7 +75,7 @@ async def player_setup(
                 "season_changed",
                 "The season changed. Choose a character for the current season.",
             )
-        if change.character_id not in ONLINE_ROSTER and not any(
+        if change.character_id not in ONLINE_ROSTER | HERO_IDS and not any(
             item.id == change.character_id for item in cast
         ):
             raise AppError(
