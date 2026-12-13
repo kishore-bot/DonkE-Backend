@@ -19,7 +19,7 @@ from app.modules.progression.models.season import Season
 from app.modules.progression.models.season_character import SeasonCharacter
 from app.modules.progression.repositories.economy import credit, own, wallet_lock
 from app.modules.progression.schemas.medals import MedalOffer, MedalShop
-from app.modules.progression.services.play_setup import chosen_character
+from app.modules.progression.services.play_setup import cast_ids, chosen_character
 
 
 async def event_hero(db: AsyncSession, player: UUID, season: UUID) -> str | None:
@@ -27,7 +27,13 @@ async def event_hero(db: AsyncSession, player: UUID, season: UUID) -> str | None
     if journal:
         return journal.active
     profile = await db.get(Player, player)
-    online = chosen_character(profile, season) if profile else None
+    online = (
+        chosen_character(
+            profile, season, cast_ids(await db.get(Season, season))
+        )
+        if profile
+        else None
+    )
     if online:
         return online
     choice = await db.get(SeasonCharacter, (season, player))
