@@ -58,8 +58,10 @@ async def start_match(
                 else {}
             )
             players = await online_players(db, humans)
+            pack = PACKS.get(admission.pack_key) if admission.pack_key else None
+            cast = frozenset(item.id for item in (*(pack.cast if pack else ()), *HEROES))
             refused = any(
-                not has_online_setup(players.get(player_id), admission.season_id)
+                not has_online_setup(players.get(player_id), admission.season_id, cast)
                 for player_id in humans
             )
             if room.finals and not refused:
@@ -81,14 +83,13 @@ async def start_match(
                     **guard,
                 )
                 return None
-            pack = PACKS.get(admission.pack_key) if admission.pack_key else None
             names = {
                 item.id: item.name for item in (*(pack.cast if pack else ()), *HEROES)
             }
             for seat in seats:
                 if seat.player_id and seat.player_id in players and not seat.bot:
                     seat.character_id = chosen_character(
-                        players[seat.player_id], admission.season_id
+                        players[seat.player_id], admission.season_id, cast
                     )
                     if seat.character_id:
                         seat.character_name = names.get(seat.character_id)

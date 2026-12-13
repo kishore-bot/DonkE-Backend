@@ -50,11 +50,25 @@ def season_cast(season: Season | None):
     return (*(pack.cast if pack else ()), *HEROES)
 
 
-def chosen_character(player: Player, season_id: UUID | None) -> str | None:
+def cast_ids(season: Season | None) -> frozenset[str]:
+    return frozenset(item.id for item in season_cast(season))
+
+
+def chosen_character(
+    player: Player, season_id: UUID | None, cast: frozenset[str] = frozenset()
+) -> str | None:
+    """The stored online character while it is still valid for the season.
+
+    Valid means: chosen in this season, in the permanent roster, or in this
+    season's cast. A previous season's cast-only pick is not carried over.
+    """
+    chosen = player.online_character_id
+    if chosen is None:
+        return None
     if player.online_character_season_id == season_id:
-        return player.online_character_id
-    if season_id is None and player.online_character_id in ONLINE_ROSTER | HERO_IDS:
-        return player.online_character_id
+        return chosen
+    if chosen in ONLINE_ROSTER | HERO_IDS or chosen in cast:
+        return chosen
     return None
 
 
@@ -97,7 +111,9 @@ async def player_setup(
     return PlaySetup(
         display_name=player.display_name,
         display_name_required=player.online_setup_required,
-        character_id=chosen_character(player, season_id),
+        character_id=chosen_character(
+            player, season_id, frozenset(item.id for item in cast)
+        ),
         season_id=season_id,
         season_title=season.theme if season else None,
         season_cast=cast,
@@ -113,11 +129,15 @@ async def online_players(
     return {player.id: player for player in rows}
 
 
-def has_online_setup(player: Player | None, season_id: UUID | None) -> bool:
+def has_online_setup(
+    player: Player | None,
+    season_id: UUID | None,
+    cast: frozenset[str] = frozenset(),
+) -> bool:
     return (
         player is not None
         and not player.online_setup_required
-        and (season_id is None or chosen_character(player, season_id) is not None)
+        and (season_id is None or chosen_character(player, season_id, cast) is not None)
     )
 
 
@@ -128,9 +148,10 @@ async def require_online_setup(
     await lock_season_schedule(db, read=True)
     season = await active_season(db, datetime.now(UTC))
     season_id = season.id if season else None
+    cast = cast_ids(season)
     players = await online_players(db, player_ids)
     if any(
-        not has_online_setup(players.get(player_id), season_id)
+        not has_online_setup(players.get(player_id), season_id, cast)
         for player_id in player_ids
     ):
         message = "Complete your player setup before playing online."
@@ -138,6 +159,6 @@ async def require_online_setup(
             message = "Everyone in the party must complete their online setup before queueing."
         raise AppError(409, "online_setup_required", message)
     return {
-        player_id: chosen_character(players[player_id], season_id)
+        player_id: chosen_character(players[player_id], season_id, cast)
         for player_id in player_ids
     }

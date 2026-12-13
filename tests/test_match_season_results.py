@@ -71,6 +71,16 @@ def test_match_reconnects_and_settles_in_original_season_after_rollover(settings
                             client.put(setup, headers=session, json=payload).status_code
                             == 200
                         )
+                    # A cast-only pick from the old season does not carry over.
+                    for session in auth[2:]:
+                        assert (
+                            client.put(
+                                setup,
+                                headers=session,
+                                json={**payload, "character_id": "ashblade"},
+                            ).status_code
+                            == 200
+                        )
                     first = await matches.start(old_room)
                     assert first is not None
                     assert (await matches.repo.get(first)).seats[
